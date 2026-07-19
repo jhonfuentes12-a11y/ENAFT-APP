@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ENAFT" />
+  <meta name="theme-color" content="#0A0C10" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>ENAFT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #0A0C10; overscroll-behavior: none; }
+    body { font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+    ::-webkit-scrollbar { display: none; }
+    input, button, textarea { font-family: inherit; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.25s ease forwards; }
+    .slide-up { animation: slideUp 0.3s ease forwards; }
+    /* Safe areas for iPhone notch / home bar */
+    #root {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    // ── Design tokens ──────────────────────────────────────────────────────────
+    const C = {
+      bg: "#0A0C10", surface: "#111318", surfaceHigh: "#1A1E26", border: "#1F2430",
+      accent: "#00C8FF", accentDim: "#00C8FF22", accentSoft: "#00C8FF66",
+      gold: "#FFB547", goldDim: "#FFB54722",
+      green: "#00E5A0", greenDim: "#00E5A022",
+      red: "#FF4D6A", redDim: "#FF4D6A22",
+      purple: "#9B6DFF", purpleDim: "#9B6DFF22",
+      text: "#E8ECF4", textMid: "#8A94A6", textDim: "#4A5468",
+      work: "#00C8FF", personal: "#9B6DFF", health: "#00E5A0", finance: "#FFB547", taxes: "#FF4D6A",
+    };
+
+    // ── Mock data ──────────────────────────────────────────────────────────────
+    const INIT_EVENTS = [
+      { id: 1, time: "07:00", title: "PT Formation", cat: "work", dur: "60 min", color: C.work },
+      { id: 2, time: "09:30", title: "Cardiology Rounds", cat: "work", dur: "90 min", color: C.work },
+      { id: 3, time: "12:00", title: "Lunch – Dr. Martinez", cat: "personal", dur: "45 min", color: C.personal },
+      { id: 4, time: "14:00", title: "Annual Physical", cat: "health", dur: "60 min", color: C.health },
+      { id: 5, time: "17:30", title: "Tax Doc Review", cat: "taxes", dur: "30 min", color: C.taxes },
+      { id: 6, time: "19:00", title: "Family Dinner", cat: "personal", dur: "90 min", color: C.personal },
+    ];
+    const INIT_TASKS = [
+      { id: 1, text: "Submit Q2 travel reimbursement", priority: "high", due: "Hoy", done: false, tag: "Finance" },
+      { id: 2, text: "Review TSP allocation", priority: "high", due: "Mañana", done: false, tag: "Finance" },
+      { id: 3, text: "Renew medical license", priority: "medium", due: "Jun 1", done: false, tag: "Work" },
+      { id: 4, text: "Call USAA re: mortgage refi", priority: "medium", due: "Jun 3", done: true, tag: "Finance" },
+      { id: 5, text: "Upload W-2 for accountant", priority: "high", due: "Hoy", done: false, tag: "Taxes" },
+      { id: 6, text: "Schedule CME credits", priority: "low", due: "Jun 15", done: false, tag: "Work" },
+    ];
+    const CONTACTS = [
+      { id: 1, name: "Col. James Reyes", role: "Commander, 3rd Med Bde", cat: "military", initials: "JR", color: C.work },
+      { id: 2, name: "Dr. Sarah Chen", role: "Chief of Cardiology", cat: "medical", initials: "SC", color: C.health },
+      { id: 3, name: "Mark Ellison, CPA", role: "Contador", cat: "accountant", initials: "ME", color: C.taxes },
+      { id: 4, name: "Linda Torres", role: "Financial Advisor – USAA", cat: "financial", initials: "LT", color: C.gold },
+      { id: 5, name: "Maria & Kids", role: "Familia", cat: "family", initials: "MF", color: C.personal },
+      { id: 6, name: "Dr. Ray Okafor", role: "Colega de residencia", cat: "medical", initials: "RO", color: C.health },
+    ];
+    const TRANSACTIONS = [
+      { id: 1, label: "BAH Allowance", amount: 2800, type: "income", cat: "Military", date: "May 1" },
+      { id: 2, label: "VA Hospital Paycheck", amount: 9400, type: "income", cat: "Medical", date: "May 1" },
+      { id: 3, label: "Mortgage", amount: -2100, type: "expense", cat: "Fixed", date: "May 1" },
+      { id: 4, label: "TSP Contribution", amount: -1500, type: "saving", cat: "Retirement", date: "May 1" },
+      { id: 5, label: "Groceries – Costco", amount: -312, type: "expense", cat: "Personal", date: "May 3" },
+      { id: 6, label: "Donation – St. Jude's", amount: -500, type: "giving", cat: "Giving", date: "May 5" },
+      { id: 7, label: "AMEX Cashback", amount: 187, type: "income", cat: "Cashback", date: "May 7" },
+      { id: 8, label: "Utilities", amount: -280, type: "expense", cat: "Fixed", date: "May 8" },
+    ];
+    const BUDGET_BARS = [
+      { label: "Fixed Expenses", used: 2380, total: 2800, color: C.red },
+      { label: "Savings / TSP", used: 1500, total: 2000, color: C.green },
+      { label: "Personal", used: 312, total: 600, color: C.purple },
+      { label: "Giving", used: 500, total: 600, color: C.gold },
+      { label: "Taxes (Est.)", used: 1800, total: 2500, color: C.taxes },
+    ];
+    const AI_INIT = [
+      { role: "assistant", text: "Buenos días, Doctor. Tienes 6 eventos y 3 tareas de alta prioridad hoy. Los documentos fiscales vencen en 4 días — ya lo marqué. ¿Cómo puedo ayudarte a optimizar tu día?" }
+    ];
+
+    // ── Utilities ──────────────────────────────────────────────────────────────
+    const Badge = ({ label, color }) => (
+      <span style={{
+        background: color + "22", color, border: `1px solid ${color}44`,
+        borderRadius: 6, padding: "2px 8px", fontSize: 10, fontWeight: 600,
+        letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap",
+      }}>{label}</span>
+    );
+
+    const Dot = ({ level }) => (
+      <span style={{
+        width: 7, height: 7, borderRadius: "50%", flexShrink: 0, display: "inline-block",
+        background: level === "high" ? C.red : level === "medium" ? C.gold : C.textDim,
+      }} />
+    );
+
+    // ── Icons ──────────────────────────────────────────────────────────────────
+    const IcoCalendar = ({ on }) => (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.accent : C.textDim} strokeWidth="1.8">
+        <rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
+    );
+    const IcoNetwork = ({ on }) => (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.purple : C.textDim} strokeWidth="1.8">
+        <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+      </svg>
+    );
+    const IcoAI = ({ on }) => (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.green : C.textDim} strokeWidth="1.8">
+        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+      </svg>
+    );
+    const IcoFinance = ({ on }) => (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.gold : C.textDim} strokeWidth="1.8">
+        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 100 7h5a3.5 3.5 0 110 7H6"/>
+      </svg>
+    );
+    const IcoTasks = ({ on }) => (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.red : C.textDim} strokeWidth="1.8">
+        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+      </svg>
+    );
+    const IcoHome = () => (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={C.bg} strokeWidth="2.2">
+        <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+    );
+    const IcoSend = () => (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.bg} strokeWidth="2.5">
+        <path d="M22 2L11 13M22 2L15 22l-4-9-9-4z"/>
+      </svg>
+    );
+    const IcoCheck = () => (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={C.bg} strokeWidth="3">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>
+    );
+    const IcoX = () => (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textMid} strokeWidth="2">
+        <path d="M18 6L6 18M6 6l12 12"/>
+      </svg>
+    );
+
+    // ── Modal ──────────────────────────────────────────────────────────────────
+    function Modal({ title, onClose, children }) {
+      return (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 100,
+          background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "flex-end",
+        }} onClick={onClose}>
+          <div style={{
+            width: "100%", maxWidth: 420, margin: "0 auto",
+            background: C.surface, borderRadius: "20px 20px 0 0",
+            padding: "24px 20px 36px", animation: "slideUp 0.3s ease",
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <span style={{ fontSize: 16, fontWeight: 700, color: C.text, fontFamily: "'Syne',sans-serif" }}>{title}</span>
+              <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}><IcoX /></button>
+            </div>
+            {children}
+          </div>
+        </div>
+      );
+    }
+
+    // ── EVENTS ─────────────────────────────────────────────────────────────────
+    function EventsTab() {
+      const [events, setEvents] = useState(INIT_EVENTS);
+      const [showModal, setShowModal] = useState(false);
+      const [form, setForm] = useState({ time: "", title: "", cat: "work", dur: "30 min" });
+      const catColors = { work: C.work, personal: C.personal, health: C.health, finance: C.finance, taxes: C.taxes };
+      const days = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+      const dates = [14,15,16,17,18,19,20];
+
+      const addEvent = () => {
+        if (!form.title || !form.time) return;
+        setEvents(ev => [...ev, { ...form, id: Date.now(), color: catColors[form.cat] }]);
+        setShowModal(false);
+        setForm({ time: "", title: "", cat: "work", dur: "30 min" });
+      };
+
+      return (
+        <div style={{ paddingBottom: 20 }}>
+          {/* Week strip */}
+          <div style={{ background: C.surface, padding: "12px 16px", marginBottom: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              {days.map((d, i) => (
+                <div key={d} style={{ textAlign: "center", flex: 1 }}>
+                  <div style={{ fontSize: 10, color: C.textMid, marginBottom: 4 }}>{d}</div>
+                  <div style={{
+                    width: 30, height: 30, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto",
+                    background: dates[i] === 19 ? C.accent : "transparent",
+                    color: dates[i] === 19 ? C.bg : C.text,
+                    fontSize: 13, fontWeight: dates[i] === 19 ? 700 : 400,
+                  }}>{dates[i]}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Events */}
+          <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+            {events.sort((a,b)=>a.time.localeCompare(b.time)).map(ev => (
+              <div key={ev.id} style={{
+                background: C.surface, borderRadius: 12, padding: "12px 14px",
+                display: "flex", gap: 12, alignItems: "center",
+                borderLeft: `3px solid ${ev.color}`,
+              }}>
+                <div style={{ width: 46, textAlign: "center", flexShrink: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: ev.color, fontFamily: "'Syne',sans-serif" }}>{ev.time}</div>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 3 }}>{ev.title}</div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontSize: 11, color: C.textMid }}>{ev.dur}</span>
+                    <Badge label={ev.cat} color={ev.color} />
+                  </div>
+                </div>
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: ev.color, flexShrink: 0 }} />
+              </div>
+            ))}
+          </div>
+
+          <div style={{ padding: "20px 16px 0" }}>
+            <button onClick={() => setShowModal(true)} style={{
+              width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.accentSoft}`,
+              background: C.accentDim, color: C.accent, fontWeight: 700, fontSize: 14, cursor: "pointer",
+            }}>+ AGREGAR EVENTO</button>
+          </div>
+
+          {showModal && (
+            <Modal title="Nuevo Evento" onClose={() => setShowModal(false)}>
+              {[
+                { label: "Hora", key: "time", type: "time" },
+                { label: "Título", key: "title", type: "text", placeholder: "ej. Rounds de cardiología" },
+                { label: "Duración", key: "dur", type: "text", placeholder: "ej. 60 min" },
+              ].map(f => (
+                <div key={f.key} style={{ marginBottom: 14 }}>
+                  <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>{f.label}</label>
+                  <input type={f.type} placeholder={f.placeholder || ""}
+                    value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                    style={{
+                      width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10,
+                      padding: "10px 14px", color: C.text, fontSize: 14, outline: "none",
+                      colorScheme: "dark",
+                    }}
+                  />
+                </div>
+              ))}
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Categoría</label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {Object.entries({ work: C.work, personal: C.personal, health: C.health, finance: C.finance, taxes: C.taxes }).map(([cat, col]) => (
+                    <button key={cat} onClick={() => setForm(p => ({ ...p, cat }))} style={{
+                      padding: "6px 14px", borderRadius: 20, border: `1px solid ${col}44`,
+                      background: form.cat === cat ? col + "33" : "transparent",
+                      color: form.cat === cat ? col : C.textMid, fontSize: 12, fontWeight: 600, cursor: "pointer",
+                      textTransform: "capitalize",
+                    }}>{cat}</button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={addEvent} style={{
+                width: "100%", padding: 14, borderRadius: 12, border: "none",
+                background: `linear-gradient(90deg, ${C.accent}, ${C.green})`,
+                color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
+              }}>GUARDAR EVENTO</button>
+            </Modal>
+          )}
+        </div>
+      );
+    }
+
+    // ── NETWORK ────────────────────────────────────────────────────────────────
+    function NetworkTab() {
+      const [contacts, setContacts] = useState(CONTACTS);
+      const [filter, setFilter] = useState("all");
+      const [showModal, setShowModal] = useState(false);
+      const [form, setForm] = useState({ name: "", role: "", cat: "medical" });
+      const cats = ["all","military","medical","family","financial","accountant"];
+      const catColors = { military: C.work, medical: C.health, family: C.personal, financial: C.gold, accountant: C.taxes };
+      const filtered = filter === "all" ? contacts : contacts.filter(c => c.cat === filter);
+
+      const addContact = () => {
+        if (!form.name) return;
+        const col = catColors[form.cat] || C.accent;
+        setContacts(c => [...c, { ...form, id: Date.now(), initials: form.name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase(), color: col }]);
+        setShowModal(false);
+        setForm({ name: "", role: "", cat: "medical" });
+      };
+
+      return (
+        <div style={{ paddingBottom: 20 }}>
+          <div style={{ display: "flex", gap: 8, padding: "12px 16px", overflowX: "auto" }}>
+            {cats.map(c => (
+              <button key={c} onClick={() => setFilter(c)} style={{
+                flexShrink: 0, padding: "6px 14px", borderRadius: 20, border: "none", cursor: "pointer",
+                background: filter === c ? C.purple : C.surface, color: filter === c ? C.bg : C.textMid,
+                fontWeight: 600, fontSize: 12, textTransform: "capitalize",
+              }}>{c}</button>
+            ))}
+          </div>
+          <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+            {filtered.map(ct => (
+              <div key={ct.id} style={{ background: C.surface, borderRadius: 12, padding: "14px", display: "flex", alignItems: "center", gap: 14 }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
+                  background: ct.color + "22", border: `2px solid ${ct.color}44`,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  color: ct.color, fontSize: 13, fontWeight: 800,
+                }}>{ct.initials}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{ct.name}</div>
+                  <div style={{ fontSize: 12, color: C.textMid, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ct.role}</div>
+                </div>
+                <Badge label={ct.cat} color={ct.color} />
+              </div>
+            ))}
+          </div>
+          <div style={{ padding: "20px 16px 0" }}>
+            <button onClick={() => setShowModal(true)} style={{
+              width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.purple}66`,
+              background: C.purpleDim, color: C.purple, fontWeight: 700, fontSize: 14, cursor: "pointer",
+            }}>+ AGREGAR CONTACTO</button>
+          </div>
+
+          {showModal && (
+            <Modal title="Nuevo Contacto" onClose={() => setShowModal(false)}>
+              {[
+                { label: "Nombre", key: "name", placeholder: "Dr. Ana López" },
+                { label: "Rol / Cargo", key: "role", placeholder: "Jefe de Medicina" },
+              ].map(f => (
+                <div key={f.key} style={{ marginBottom: 14 }}>
+                  <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>{f.label}</label>
+                  <input placeholder={f.placeholder} value={form[f.key]}
+                    onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                    style={{
+                      width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10,
+                      padding: "10px 14px", color: C.text, fontSize: 14, outline: "none",
+                    }}
+                  />
+                </div>
+              ))}
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Categoría</label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {Object.keys(catColors).map(cat => (
+                    <button key={cat} onClick={() => setForm(p => ({ ...p, cat }))} style={{
+                      padding: "6px 14px", borderRadius: 20, border: `1px solid ${catColors[cat]}44`,
+                      background: form.cat === cat ? catColors[cat] + "33" : "transparent",
+                      color: form.cat === cat ? catColors[cat] : C.textMid,
+                      fontSize: 12, fontWeight: 600, cursor: "pointer", textTransform: "capitalize",
+                    }}>{cat}</button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={addContact} style={{
+                width: "100%", padding: 14, borderRadius: 12, border: "none",
+                background: `linear-gradient(90deg, ${C.purple}, ${C.accent})`,
+                color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
+              }}>GUARDAR CONTACTO</button>
+            </Modal>
+          )}
+        </div>
+      );
+    }
+
+    // ── ASSISTANT ──────────────────────────────────────────────────────────────
+    function AssistantTab() {
+      const [messages, setMessages] = useState(AI_INIT);
+      const [input, setInput] = useState("");
+      const [loading, setLoading] = useState(false);
+      const bottomRef = useRef(null);
+
+      useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+      const QUICK = ["Prioriza mi semana", "Checklist de impuestos", "Optimizar TSP", "Mejor tarjeta cashback"];
+
+      const send = async (text) => {
+        const msg = text || input.trim();
+        if (!msg) return;
+        setInput("");
+        setMessages(m => [...m, { role: "user", text: msg }]);
+        setLoading(true);
+        try {
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "claude-sonnet-4-6",
+              max_tokens: 1000,
+              system: `Eres el Asistente ENAFT — ejecutivo personal de un médico militar. Usuario: médico en el VA Hospital y oficial militar. Le importan: finanzas (TSP, USAA, beneficios VA, cashback, hipoteca), impuestos, carrera médica, deberes militares, familia, y donaciones caritativas. Respuestas CORTAS (2-5 oraciones), directas y orientadas a la acción. Sin relleno. En español.`,
+              messages: [
+                ...messages.map(m => ({ role: m.role, content: m.text })),
+                { role: "user", content: msg }
+              ],
+            }),
+          });
+          const data = await res.json();
+          const reply = data.content?.[0]?.text || "Hubo un problema. Intenta de nuevo.";
+          setMessages(m => [...m, { role: "assistant", text: reply }]);
+        } catch {
+          setMessages(m => [...m, { role: "assistant", text: "Error de conexión. Intenta de nuevo." }]);
+        }
+        setLoading(false);
+      };
+
+      return (
+        <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+          <div style={{ display: "flex", gap: 8, padding: "12px 16px", overflowX: "auto", flexShrink: 0 }}>
+            {QUICK.map(p => (
+              <button key={p} onClick={() => send(p)} style={{
+                flexShrink: 0, padding: "6px 14px", borderRadius: 20,
+                border: `1px solid ${C.green}44`, background: C.greenDim,
+                color: C.green, fontWeight: 500, fontSize: 12, cursor: "pointer",
+              }}>{p}</button>
+            ))}
+          </div>
+          <div style={{ flex: 1, overflowY: "auto", padding: "0 16px 12px" }}>
+            {messages.map((m, i) => (
+              <div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start", marginBottom: 12 }}>
+                {m.role === "assistant" && (
+                  <div style={{
+                    width: 28, height: 28, borderRadius: "50%", flexShrink: 0, marginRight: 8, marginTop: 2,
+                    background: C.greenDim, border: `1px solid ${C.green}44`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: 10, color: C.green, fontWeight: 800,
+                  }}>AI</div>
+                )}
+                <div style={{
+                  maxWidth: "78%", padding: "10px 14px",
+                  borderRadius: m.role === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
+                  background: m.role === "user" ? C.accentDim : C.surface,
+                  border: `1px solid ${m.role === "user" ? C.accentSoft : C.border}`,
+                  color: C.text, fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap",
+                }}>{m.text}</div>
+              </div>
+            ))}
+            {loading && (
+              <div style={{ display: "flex", gap: 6, padding: "10px 0" }}>
+                {[0,1,2].map(i => (
+                  <div key={i} style={{
+                    width: 7, height: 7, borderRadius: "50%", background: C.green,
+                    animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite`,
+                  }} />
+                ))}
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+          <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, flexShrink: 0 }}>
+            <input value={input} onChange={e => setInput(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && send()}
+              placeholder="Pregunta a tu asistente…"
+              style={{
+                flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 24,
+                padding: "10px 16px", color: C.text, fontSize: 13, outline: "none",
+              }}
+            />
+            <button onClick={() => send()} style={{
+              width: 42, height: 42, borderRadius: "50%", background: C.green, border: "none",
+              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+            }}><IcoSend /></button>
+          </div>
+        </div>
+      );
+    }
+
+    // ── FINANCE ────────────────────────────────────────────────────────────────
+    function FinanceTab() {
+      const [section, setSection] = useState("overview");
+      const income = TRANSACTIONS.filter(t => t.type === "income").reduce((s,t) => s+t.amount, 0);
+      const expenses = Math.abs(TRANSACTIONS.filter(t => t.type === "expense").reduce((s,t) => s+t.amount, 0));
+      const savings = Math.abs(TRANSACTIONS.filter(t => t.type === "saving").reduce((s,t) => s+t.amount, 0));
+      const giving = Math.abs(TRANSACTIONS.filter(t => t.type === "giving").reduce((s,t) => s+t.amount, 0));
+      const net = income - expenses - savings - giving;
+      const SECS = ["overview","transacciones","presupuesto","docs fiscales"];
+
+      return (
+        <div style={{ paddingBottom: 20 }}>
+          <div style={{ display: "flex", gap: 6, padding: "12px 16px", overflowX: "auto" }}>
+            {SECS.map(s => (
+              <button key={s} onClick={() => setSection(s)} style={{
+                flexShrink: 0, padding: "7px 14px", borderRadius: 20, border: "none", cursor: "pointer",
+                background: section === s ? C.gold : C.surface, color: section === s ? C.bg : C.textMid,
+                fontWeight: 600, fontSize: 12, textTransform: "capitalize",
+              }}>{s}</button>
+            ))}
+          </div>
+
+          {section === "overview" && (
+            <div style={{ padding: "0 16px" }}>
+              <div style={{
+                background: `linear-gradient(135deg, ${C.gold}22, ${C.surface})`,
+                border: `1px solid ${C.gold}33`, borderRadius: 16, padding: 20, marginBottom: 16,
+              }}>
+                <div style={{ fontSize: 11, color: C.gold, letterSpacing: "0.1em", marginBottom: 4 }}>MAY 2025 · INGRESO NETO</div>
+                <div style={{ fontSize: 36, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em" }}>${net.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: C.textMid, marginTop: 4 }}>Después de gastos, ahorros y donaciones</div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+                {[
+                  { label:"Ingresos", val:income, color:C.green, icon:"↑" },
+                  { label:"Gastos", val:expenses, color:C.red, icon:"↓" },
+                  { label:"Ahorros", val:savings, color:C.accent, icon:"◈" },
+                  { label:"Donaciones", val:giving, color:C.gold, icon:"♥" },
+                ].map(s => (
+                  <div key={s.label} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                      <span style={{ color: s.color, fontSize: 14 }}>{s.icon}</span>
+                      <span style={{ fontSize: 11, color: C.textMid }}>{s.label}</span>
+                    </div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: s.color, fontFamily: "'Syne',sans-serif" }}>${s.val.toLocaleString()}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ background: C.accentDim, border: `1px solid ${C.accentSoft}`, borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+                <span style={{ fontSize: 22 }}>💳</span>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.accent }}>$187 cashback este mes</div>
+                  <div style={{ fontSize: 11, color: C.textMid }}>AMEX Platinum · 3x en viajes médicos</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === "transacciones" && (
+            <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+              {TRANSACTIONS.map(t => (
+                <div key={t.id} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{
+                    width: 36, height: 36, borderRadius: 10, flexShrink: 0,
+                    background: t.amount > 0 ? C.greenDim : C.redDim,
+                    display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16,
+                  }}>
+                    {t.type==="income"?"📥":t.type==="saving"?"🏦":t.type==="giving"?"🤲":"📤"}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{t.label}</div>
+                    <div style={{ fontSize: 11, color: C.textMid }}>{t.cat} · {t.date}</div>
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: t.amount > 0 ? C.green : C.red, flexShrink: 0 }}>
+                    {t.amount > 0 ? "+" : ""}${Math.abs(t.amount).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {section === "presupuesto" && (
+            <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+              {BUDGET_BARS.map(b => {
+                const pct = Math.min((b.used/b.total)*100, 100);
+                return (
+                  <div key={b.label} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{b.label}</span>
+                      <span style={{ fontSize: 12, color: b.color, fontWeight: 600 }}>${b.used.toLocaleString()} / ${b.total.toLocaleString()}</span>
+                    </div>
+                    <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: "hidden" }}>
+                      <div style={{ height: "100%", width: `${pct}%`, background: b.color, borderRadius: 3 }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {section === "docs fiscales" && (
+            <div style={{ padding: "0 16px" }}>
+              <div style={{ background: C.redDim, border: `1px solid ${C.red}44`, borderRadius: 12, padding: "12px 14px", marginBottom: 16 }}>
+                <div style={{ fontSize: 12, color: C.red, fontWeight: 700 }}>⚠ FECHA LÍMITE: Enviar docs a Mark antes del 23 de mayo</div>
+              </div>
+              {[
+                { doc:"W-2 (VA Hospital)", status:"missing" },
+                { doc:"W-2 (Pago Militar)", status:"uploaded" },
+                { doc:"1099-INT (USAA Savings)", status:"uploaded" },
+                { doc:"Estado de Interés Hipotecario", status:"missing" },
+                { doc:"Recibos de Donaciones Caritativas", status:"missing" },
+                { doc:"Estado Anual TSP", status:"uploaded" },
+              ].map((d,i) => (
+                <div key={i} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 18 }}>{d.status==="uploaded"?"✅":"📄"}</span>
+                  <div style={{ flex: 1 }}><div style={{ fontSize: 13, color: C.text }}>{d.doc}</div></div>
+                  <Badge label={d.status==="uploaded"?"listo":"falta"} color={d.status==="uploaded"?C.green:C.red} />
+                </div>
+              ))}
+              <button style={{
+                width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.taxes}66`,
+                background: C.redDim, color: C.red, fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 8,
+              }}>📎 SUBIR DOCUMENTO</button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ── TASKS ──────────────────────────────────────────────────────────────────
+    function TasksTab() {
+      const [tasks, setTasks] = useState(INIT_TASKS);
+      const [showModal, setShowModal] = useState(false);
+      const [form, setForm] = useState({ text: "", priority: "high", due: "", tag: "Work" });
+      const toggle = id => setTasks(ts => ts.map(t => t.id === id ? { ...t, done: !t.done } : t));
+      const high = tasks.filter(t => t.priority === "high" && !t.done);
+      const other = tasks.filter(t => t.priority !== "high" || t.done);
+
+      const addTask = () => {
+        if (!form.text) return;
+        setTasks(ts => [...ts, { ...form, id: Date.now(), done: false }]);
+        setShowModal(false);
+        setForm({ text: "", priority: "high", due: "", tag: "Work" });
+      };
+
+      const Item = ({ t }) => (
+        <div style={{
+          background: C.surface, borderRadius: 10, padding: "12px 14px",
+          display: "flex", alignItems: "center", gap: 12, opacity: t.done ? 0.5 : 1,
+        }}>
+          <button onClick={() => toggle(t.id)} style={{
+            width: 22, height: 22, borderRadius: 6, flexShrink: 0,
+            border: `2px solid ${t.done ? C.green : C.border}`,
+            background: t.done ? C.green : "transparent", cursor: "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>{t.done && <IcoCheck />}</button>
+          <Dot level={t.priority} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{
+              fontSize: 13, fontWeight: 600, color: t.done ? C.textDim : C.text,
+              textDecoration: t.done ? "line-through" : "none",
+              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+            }}>{t.text}</div>
+            {t.due && <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>Vence: {t.due}</div>}
+          </div>
+          <Badge label={t.tag} color={t.tag==="Finance"?C.gold:t.tag==="Taxes"?C.red:C.accent} />
+        </div>
+      );
+
+      return (
+        <div style={{ padding: "0 16px 20px" }}>
+          <div style={{
+            background: `linear-gradient(135deg, ${C.red}22, ${C.surface})`,
+            border: `1px solid ${C.red}33`, borderRadius: 14, padding: "14px 16px", margin: "12px 0 16px",
+          }}>
+            <div style={{ fontSize: 10, color: C.red, letterSpacing: "0.1em", marginBottom: 4 }}>FOCO DE HOY</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>
+              {high.length} {high.length === 1 ? "tarea crítica pendiente" : "tareas críticas pendientes"}
+            </div>
+          </div>
+
+          {high.length > 0 && <>
+            <div style={{ fontSize: 11, color: C.red, letterSpacing: "0.08em", marginBottom: 8, fontWeight: 600 }}>ALTA PRIORIDAD</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+              {high.map(t => <Item key={t.id} t={t} />)}
+            </div>
+          </>}
+
+          <div style={{ fontSize: 11, color: C.textMid, letterSpacing: "0.08em", marginBottom: 8, fontWeight: 600 }}>OTRAS TAREAS</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+            {other.map(t => <Item key={t.id} t={t} />)}
+          </div>
+
+          <button onClick={() => setShowModal(true)} style={{
+            width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.red}66`,
+            background: C.redDim, color: C.red, fontWeight: 700, fontSize: 14, cursor: "pointer",
+          }}>+ AGREGAR TAREA</button>
+
+          {showModal && (
+            <Modal title="Nueva Tarea" onClose={() => setShowModal(false)}>
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Tarea</label>
+                <input placeholder="ej. Llamar a contador" value={form.text}
+                  onChange={e => setForm(p => ({ ...p, text: e.target.value }))}
+                  style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", color: C.text, fontSize: 14, outline: "none" }}
+                />
+              </div>
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Fecha límite</label>
+                <input type="date" value={form.due} onChange={e => setForm(p => ({ ...p, due: e.target.value }))}
+                  style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", color: C.text, fontSize: 14, outline: "none", colorScheme: "dark" }}
+                />
+              </div>
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Prioridad</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {["high","medium","low"].map(p => (
+                    <button key={p} onClick={() => setForm(f => ({ ...f, priority: p }))} style={{
+                      flex: 1, padding: "8px 0", borderRadius: 10, border: "none", cursor: "pointer",
+                      background: form.priority === p ? (p==="high"?C.red:p==="medium"?C.gold:C.textDim) + "33" : C.bg,
+                      color: form.priority === p ? (p==="high"?C.red:p==="medium"?C.gold:C.textMid) : C.textMid,
+                      fontWeight: 600, fontSize: 12, textTransform: "capitalize",
+                    }}>{p==="high"?"Alta":p==="medium"?"Media":"Baja"}</button>
+                  ))}
+                </div>
+              </div>
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Categoría</label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {["Work","Finance","Taxes","Health"].map(tag => (
+                    <button key={tag} onClick={() => setForm(f => ({ ...f, tag }))} style={{
+                      padding: "6px 14px", borderRadius: 20, border: `1px solid ${C.border}`,
+                      background: form.tag === tag ? C.accent + "22" : "transparent",
+                      color: form.tag === tag ? C.accent : C.textMid,
+                      fontSize: 12, fontWeight: 600, cursor: "pointer",
+                    }}>{tag}</button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={addTask} style={{
+                width: "100%", padding: 14, borderRadius: 12, border: "none",
+                background: `linear-gradient(90deg, ${C.red}, ${C.gold})`,
+                color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
+              }}>GUARDAR TAREA</button>
+            </Modal>
+          )}
+        </div>
+      );
+    }
+
+    // ── DASHBOARD ──────────────────────────────────────────────────────────────
+    function Dashboard({ setTab }) {
+      const now = new Date();
+      const days = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+      const months = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+      const dateStr = `${days[now.getDay()].toUpperCase()} · ${now.getDate()} DE ${months[now.getMonth()].toUpperCase()} DE ${now.getFullYear()}`;
+      const hr = now.getHours();
+      const greeting = hr < 12 ? "Buenos días" : hr < 18 ? "Buenas tardes" : "Buenas noches";
+      const done = INIT_TASKS.filter(t=>t.done).length;
+
+      return (
+        <div style={{ padding: "0 16px 20px" }}>
+          <div style={{ padding: "16px 0 20px" }}>
+            <div style={{ fontSize: 11, color: C.textMid, letterSpacing: "0.06em", marginBottom: 6 }}>{dateStr}</div>
+            <div style={{ fontSize: 26, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif", lineHeight: 1.2 }}>
+              {greeting},<br/><span style={{ color: C.accent }}>Doctor.</span>
+            </div>
+          </div>
+
+          {/* Alert */}
+          <div style={{
+            background: C.redDim, border: `1px solid ${C.red}44`, borderRadius: 12,
+            padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "center",
+          }}>
+            <span style={{ fontSize: 16 }}>⚠️</span>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.red }}>Documentos fiscales vencen en 4 días</div>
+              <div style={{ fontSize: 11, color: C.textMid }}>2 docs aún faltan para Mark</div>
+            </div>
+            <button onClick={() => setTab("finance")} style={{
+              marginLeft: "auto", padding: "4px 10px", borderRadius: 20,
+              border: `1px solid ${C.red}44`, background: "transparent",
+              color: C.red, fontSize: 10, fontWeight: 700, cursor: "pointer", flexShrink: 0,
+            }}>VER →</button>
+          </div>
+
+          {/* Stats */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 16 }}>
+            {[
+              { label:"Eventos", val:INIT_EVENTS.length, color:C.accent, icon:"📅", tab:"events" },
+              { label:"Tareas", val:`${done}/${INIT_TASKS.length}`, color:C.red, icon:"✓", tab:"tasks" },
+              { label:"Neto", val:"$7.3k", color:C.gold, icon:"💰", tab:"finance" },
+            ].map(s => (
+              <div key={s.label} onClick={() => setTab(s.tab)} style={{ background: C.surface, borderRadius: 12, padding: "12px 10px", textAlign: "center", cursor: "pointer" }}>
+                <div style={{ fontSize: 18, marginBottom: 4 }}>{s.icon}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: s.color, fontFamily: "'Syne',sans-serif" }}>{s.val}</div>
+                <div style={{ fontSize: 10, color: C.textMid }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Next event */}
+          <div style={{ background: C.surface, borderRadius: 14, padding: "14px 16px", marginBottom: 14, borderLeft: `3px solid ${C.work}` }}>
+            <div style={{ fontSize: 10, color: C.textMid, letterSpacing: "0.08em", marginBottom: 6 }}>PRÓXIMO EVENTO</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>Cardiology Rounds</div>
+            <div style={{ fontSize: 12, color: C.work, marginTop: 3 }}>9:30 AM · 90 min</div>
+          </div>
+
+          {/* AI insight */}
+          <div style={{ background: C.greenDim, border: `1px solid ${C.green}44`, borderRadius: 14, padding: "14px 16px", marginBottom: 14 }}>
+            <div style={{ fontSize: 10, color: C.green, letterSpacing: "0.08em", marginBottom: 6 }}>💡 INSIGHT DE IA</div>
+            <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>
+              Tus contribuciones al TSP están 18% por debajo del máximo. Aumentar $300/mes podría ahorrar ~$1,200 en impuestos al año.
+            </div>
+            <button onClick={() => setTab("assistant")} style={{
+              marginTop: 10, padding: "6px 14px", borderRadius: 20,
+              border: `1px solid ${C.green}44`, background: "transparent",
+              color: C.green, fontSize: 11, fontWeight: 600, cursor: "pointer",
+            }}>Preguntar al Asistente →</button>
+          </div>
+
+          {/* Top tasks */}
+          <div style={{ background: C.surface, borderRadius: 14, padding: "14px 16px" }}>
+            <div style={{ fontSize: 10, color: C.textMid, letterSpacing: "0.08em", marginBottom: 12 }}>TAREAS PRIORITARIAS DE HOY</div>
+            {INIT_TASKS.filter(t => t.priority==="high" && !t.done).slice(0,3).map(t => (
+              <div key={t.id} style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10 }}>
+                <Dot level={t.priority} />
+                <span style={{ fontSize: 13, color: C.text, flex: 1 }}>{t.text}</span>
+                <span style={{ fontSize: 11, color: C.textMid, flexShrink: 0 }}>{t.due}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // ── ROOT APP ───────────────────────────────────────────────────────────────
+    const TAB_META = {
+      events:    { label:"Eventos",  Icon: IcoCalendar, color: C.accent },
+      network:   { label:"Network",  Icon: IcoNetwork,  color: C.purple },
+      home:      { label:"",         Icon: null,        color: C.accent },
+      assistant: { label:"IA",       Icon: IcoAI,       color: C.green  },
+      finance:   { label:"Finanzas", Icon: IcoFinance,  color: C.gold   },
+    };
+
+    function App() {
+      const [tab, setTab] = useState("home");
+      const now = new Date();
+      const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}`;
+
+      return (
+        <div style={{
+          maxWidth: 430, margin: "0 auto", height: "100vh",
+          background: C.bg, display: "flex", flexDirection: "column",
+          position: "relative", overflow: "hidden",
+        }}>
+          {/* Status bar */}
+          <div style={{ height: 44, background: C.bg, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", flexShrink: 0 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: C.text, fontFamily: "'Syne',sans-serif" }}>{timeStr}</span>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill={C.text}><rect x="0" y="4" width="3" height="8" rx="1"/><rect x="4" y="2" width="3" height="10" rx="1"/><rect x="8" y="0" width="3" height="12" rx="1"/><rect x="12" y="0" width="3" height="12" rx="1" opacity="0.4"/></svg>
+              <svg width="16" height="12" viewBox="0 0 24 16" fill={C.text}><path d="M12 3C8.5 3 5.3 4.3 3 6.5L1 4.5C3.8 1.7 7.7 0 12 0s8.2 1.7 11 4.5L21 6.5C18.7 4.3 15.5 3 12 3z"/><path d="M12 7c-2.2 0-4.2.9-5.7 2.3L4.6 7.6C6.5 5.9 9.1 5 12 5s5.5.9 7.4 2.6L17.7 9.3C16.2 7.9 14.2 7 12 7z"/><circle cx="12" cy="14" r="2"/></svg>
+              <div style={{ width: 22, height: 11, borderRadius: 3, border: `1.5px solid ${C.textMid}`, padding: 1.5, display: "flex" }}>
+                <div style={{ flex: 0.85, background: C.green, borderRadius: 1.5 }} />
+              </div>
+            </div>
+          </div>
+
+          {/* Header */}
+          <div style={{ padding: "8px 20px 12px", flexShrink: 0, borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div>
+              <span style={{
+                fontSize: 22, fontWeight: 800, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em",
+                background: `linear-gradient(90deg, ${C.accent}, ${C.green})`,
+                WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+              }}>ENAFT</span>
+              {tab !== "home" && <span style={{ fontSize: 13, color: C.textMid, marginLeft: 10, textTransform: "capitalize" }}>{TAB_META[tab]?.label || tab}</span>}
+            </div>
+            <div style={{
+              width: 34, height: 34, borderRadius: "50%",
+              background: `linear-gradient(135deg, ${C.accent}44, ${C.purple}44)`,
+              border: `2px solid ${C.accent}44`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 12, fontWeight: 800, color: C.accent,
+            }}>MD</div>
+          </div>
+
+          {/* Content */}
+          <div className="fade-in" key={tab} style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+            {tab === "home"      && <Dashboard setTab={setTab} />}
+            {tab === "events"    && <EventsTab />}
+            {tab === "network"   && <NetworkTab />}
+            {tab === "assistant" && <AssistantTab />}
+            {tab === "finance"   && <FinanceTab />}
+            {tab === "tasks"     && <TasksTab />}
+          </div>
+
+          {/* Bottom nav */}
+          <div style={{ height: 74, background: C.surface, borderTop: `1px solid ${C.border}`, display: "flex", alignItems: "center", flexShrink: 0, padding: "0 4px 8px" }}>
+            {Object.entries(TAB_META).map(([id, meta]) => {
+              if (id === "home") return (
+                <button key="home" onClick={() => setTab("home")} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "center", background: "none", border: "none", cursor: "pointer" }}>
+                  <div style={{
+                    width: 50, height: 50, borderRadius: "50%",
+                    background: `linear-gradient(135deg, ${C.accent}, ${C.green})`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    boxShadow: tab === "home" ? `0 0 24px ${C.accent}66` : "none",
+                    transform: tab === "home" ? "scale(1.1)" : "scale(1)",
+                    transition: "all 0.2s",
+                  }}><IcoHome /></div>
+                </button>
+              );
+              const active = tab === id;
+              return (
+                <button key={id} onClick={() => setTab(id)} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", padding: "8px 0" }}>
+                  <meta.Icon on={active} />
+                  <span style={{ fontSize: 10, fontWeight: 600, color: active ? meta.color : C.textDim, letterSpacing: "0.04em" }}>{meta.label}</span>
+                  {active && <div style={{ width: 4, height: 4, borderRadius: "50%", background: meta.color }} />}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tasks FAB */}
+          <button onClick={() => setTab("tasks")} style={{
+            position: "absolute", bottom: 82, right: 16,
+            background: tab === "tasks" ? C.red : C.surface,
+            border: `1px solid ${tab === "tasks" ? C.red : C.border}`,
+            borderRadius: 20, padding: "7px 14px",
+            display: "flex", alignItems: "center", gap: 6, cursor: "pointer",
+            boxShadow: `0 4px 16px rgba(0,0,0,0.5)`,
+            transition: "all 0.2s",
+          }}>
+            <IcoTasks on={tab==="tasks"} />
+            <span style={{ fontSize: 11, fontWeight: 700, color: tab==="tasks" ? C.bg : C.red, letterSpacing: "0.06em" }}>TAREAS</span>
+          </button>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
