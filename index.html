@@ -4,49 +4,48 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ENAFT" />
   <meta name="theme-color" content="#0A0C10" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <title>ENAFT</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.19/babel.min.js" crossorigin></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #0A0C10; overscroll-behavior: none; }
-    body { font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+    html, body { height: 100%; background: #0A0C10; overscroll-behavior: none; color: #E8ECF4; }
+    body { font-family: 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
     ::-webkit-scrollbar { display: none; }
-    input, button, textarea { font-family: inherit; }
-    @keyframes pulse {
-      0%, 100% { opacity: 0.3; transform: scale(0.8); }
-      50% { opacity: 1; transform: scale(1.1); }
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes slideUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    input, button, textarea, select { font-family: inherit; }
+    /* 16px stops iOS Safari from zooming into inputs */
+    input, textarea, select { font-size: 16px !important; }
+    button { -webkit-user-select: none; user-select: none; }
+    @keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
     .fade-in { animation: fadeIn 0.25s ease forwards; }
-    .slide-up { animation: slideUp 0.3s ease forwards; }
-    /* Safe areas for iPhone notch / home bar */
-    #root {
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
-    }
+    #root { height: 100%; }
+    #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 28px 'Syne', sans-serif; color: #00C8FF; }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div id="boot">ENAFT</div></div>
 
-  <script type="text/babel">
-    const { useState, useEffect, useRef, useCallback } = React;
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    }
+  </script>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useRef, useMemo } = React;
 
     // ── Design tokens ──────────────────────────────────────────────────────────
     const C = {
@@ -57,56 +56,133 @@
       red: "#FF4D6A", redDim: "#FF4D6A22",
       purple: "#9B6DFF", purpleDim: "#9B6DFF22",
       text: "#E8ECF4", textMid: "#8A94A6", textDim: "#4A5468",
-      work: "#00C8FF", personal: "#9B6DFF", health: "#00E5A0", finance: "#FFB547", taxes: "#FF4D6A",
     };
 
-    // ── Mock data ──────────────────────────────────────────────────────────────
-    const INIT_EVENTS = [
-      { id: 1, time: "07:00", title: "PT Formation", cat: "work", dur: "60 min", color: C.work },
-      { id: 2, time: "09:30", title: "Cardiology Rounds", cat: "work", dur: "90 min", color: C.work },
-      { id: 3, time: "12:00", title: "Lunch – Dr. Martinez", cat: "personal", dur: "45 min", color: C.personal },
-      { id: 4, time: "14:00", title: "Annual Physical", cat: "health", dur: "60 min", color: C.health },
-      { id: 5, time: "17:30", title: "Tax Doc Review", cat: "taxes", dur: "30 min", color: C.taxes },
-      { id: 6, time: "19:00", title: "Family Dinner", cat: "personal", dur: "90 min", color: C.personal },
-    ];
-    const INIT_TASKS = [
-      { id: 1, text: "Submit Q2 travel reimbursement", priority: "high", due: "Hoy", done: false, tag: "Finance" },
-      { id: 2, text: "Review TSP allocation", priority: "high", due: "Mañana", done: false, tag: "Finance" },
-      { id: 3, text: "Renew medical license", priority: "medium", due: "Jun 1", done: false, tag: "Work" },
-      { id: 4, text: "Call USAA re: mortgage refi", priority: "medium", due: "Jun 3", done: true, tag: "Finance" },
-      { id: 5, text: "Upload W-2 for accountant", priority: "high", due: "Hoy", done: false, tag: "Taxes" },
-      { id: 6, text: "Schedule CME credits", priority: "low", due: "Jun 15", done: false, tag: "Work" },
-    ];
-    const CONTACTS = [
-      { id: 1, name: "Col. James Reyes", role: "Commander, 3rd Med Bde", cat: "military", initials: "JR", color: C.work },
-      { id: 2, name: "Dr. Sarah Chen", role: "Chief of Cardiology", cat: "medical", initials: "SC", color: C.health },
-      { id: 3, name: "Mark Ellison, CPA", role: "Contador", cat: "accountant", initials: "ME", color: C.taxes },
-      { id: 4, name: "Linda Torres", role: "Financial Advisor – USAA", cat: "financial", initials: "LT", color: C.gold },
-      { id: 5, name: "Maria & Kids", role: "Familia", cat: "family", initials: "MF", color: C.personal },
-      { id: 6, name: "Dr. Ray Okafor", role: "Colega de residencia", cat: "medical", initials: "RO", color: C.health },
-    ];
-    const TRANSACTIONS = [
-      { id: 1, label: "BAH Allowance", amount: 2800, type: "income", cat: "Military", date: "May 1" },
-      { id: 2, label: "VA Hospital Paycheck", amount: 9400, type: "income", cat: "Medical", date: "May 1" },
-      { id: 3, label: "Mortgage", amount: -2100, type: "expense", cat: "Fixed", date: "May 1" },
-      { id: 4, label: "TSP Contribution", amount: -1500, type: "saving", cat: "Retirement", date: "May 1" },
-      { id: 5, label: "Groceries – Costco", amount: -312, type: "expense", cat: "Personal", date: "May 3" },
-      { id: 6, label: "Donation – St. Jude's", amount: -500, type: "giving", cat: "Giving", date: "May 5" },
-      { id: 7, label: "AMEX Cashback", amount: 187, type: "income", cat: "Cashback", date: "May 7" },
-      { id: 8, label: "Utilities", amount: -280, type: "expense", cat: "Fixed", date: "May 8" },
-    ];
-    const BUDGET_BARS = [
-      { label: "Fixed Expenses", used: 2380, total: 2800, color: C.red },
-      { label: "Savings / TSP", used: 1500, total: 2000, color: C.green },
-      { label: "Personal", used: 312, total: 600, color: C.purple },
-      { label: "Giving", used: 500, total: 600, color: C.gold },
-      { label: "Taxes (Est.)", used: 1800, total: 2500, color: C.taxes },
-    ];
-    const AI_INIT = [
-      { role: "assistant", text: "Buenos días, Doctor. Tienes 6 eventos y 3 tareas de alta prioridad hoy. Los documentos fiscales vencen en 4 días — ya lo marqué. ¿Cómo puedo ayudarte a optimizar tu día?" }
-    ];
+    const EVENT_CATS = {
+      work:     { label: "Trabajo",   color: C.accent },
+      personal: { label: "Personal",  color: C.purple },
+      health:   { label: "Salud",     color: C.green  },
+      finance:  { label: "Finanzas",  color: C.gold   },
+      taxes:    { label: "Impuestos", color: C.red    },
+    };
+    const CONTACT_CATS = {
+      military:   { label: "Militar",    color: C.accent },
+      medical:    { label: "Médico",     color: C.green  },
+      family:     { label: "Familia",    color: C.purple },
+      financial:  { label: "Financiero", color: C.gold   },
+      accountant: { label: "Contador",   color: C.red    },
+    };
+    const TASK_TAGS = {
+      Work:     { label: "Trabajo",   color: C.accent },
+      Finance:  { label: "Finanzas",  color: C.gold   },
+      Taxes:    { label: "Impuestos", color: C.red    },
+      Health:   { label: "Salud",     color: C.green  },
+      Personal: { label: "Personal",  color: C.purple },
+    };
+    const PRIORITIES = {
+      high:   { label: "Alta",  color: C.red },
+      medium: { label: "Media", color: C.gold },
+      low:    { label: "Baja",  color: C.textDim },
+    };
+    const TX_TYPES = {
+      income:  { label: "Ingreso",  color: C.green,  icon: "📥", sign: 1 },
+      expense: { label: "Gasto",    color: C.red,    icon: "📤", sign: -1 },
+      saving:  { label: "Ahorro",   color: C.accent, icon: "🏦", sign: -1 },
+      giving:  { label: "Donación", color: C.gold,   icon: "🤲", sign: -1 },
+    };
 
-    // ── Utilities ──────────────────────────────────────────────────────────────
+    // ── Dates ──────────────────────────────────────────────────────────────────
+    const pad = n => String(n).padStart(2, "0");
+    const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const fromISO = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+    const todayISO = () => toISO(new Date());
+    const addDays = (iso, n) => { const d = fromISO(iso); d.setDate(d.getDate() + n); return toISO(d); };
+    const daysBetween = (a, b) => Math.round((fromISO(b) - fromISO(a)) / 86400000);
+    const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const DAYS_LONG = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+    const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const fmtShort = iso => { const d = fromISO(iso); return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`; };
+    const fmtDue = iso => {
+      if (!iso) return "";
+      const diff = daysBetween(todayISO(), iso);
+      if (diff === 0) return "Hoy";
+      if (diff === 1) return "Mañana";
+      if (diff === -1) return "Ayer";
+      if (diff < 0) return `Vencida · ${fmtShort(iso)}`;
+      return fmtShort(iso);
+    };
+    const fmt12 = t => {
+      if (!t) return "";
+      const [h, m] = t.split(":").map(Number);
+      return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "AM" : "PM"}`;
+    };
+    const money = n => `$${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+    // ── Sample data (only used the first time the app opens) ──────────────────
+    function makeSeed() {
+      const t = todayISO();
+      const month = t.slice(0, 8);
+      return {
+        events: [
+          { id: uid(), date: t, time: "07:00", title: "PT Formation", cat: "work", dur: "60 min" },
+          { id: uid(), date: t, time: "09:30", title: "Cardiology Rounds", cat: "work", dur: "90 min" },
+          { id: uid(), date: t, time: "12:00", title: "Almuerzo – Dr. Martinez", cat: "personal", dur: "45 min" },
+          { id: uid(), date: t, time: "17:30", title: "Revisión de docs fiscales", cat: "taxes", dur: "30 min" },
+          { id: uid(), date: t, time: "19:00", title: "Cena familiar", cat: "personal", dur: "90 min" },
+          { id: uid(), date: addDays(t, 1), time: "14:00", title: "Examen físico anual", cat: "health", dur: "60 min" },
+        ],
+        tasks: [
+          { id: uid(), text: "Enviar reembolso de viaje", priority: "high", due: t, done: false, tag: "Finance" },
+          { id: uid(), text: "Revisar asignación del TSP", priority: "high", due: addDays(t, 1), done: false, tag: "Finance" },
+          { id: uid(), text: "Renovar licencia médica", priority: "medium", due: addDays(t, 14), done: false, tag: "Work" },
+          { id: uid(), text: "Llamar a USAA por refinanciamiento", priority: "medium", due: addDays(t, 16), done: true, tag: "Finance" },
+          { id: uid(), text: "Subir W-2 para el contador", priority: "high", due: t, done: false, tag: "Taxes" },
+          { id: uid(), text: "Programar créditos CME", priority: "low", due: addDays(t, 28), done: false, tag: "Work" },
+        ],
+        contacts: [
+          { id: uid(), name: "Col. James Reyes", role: "Commander, 3rd Med Bde", cat: "military", phone: "", email: "" },
+          { id: uid(), name: "Dr. Sarah Chen", role: "Chief of Cardiology", cat: "medical", phone: "", email: "" },
+          { id: uid(), name: "Mark Ellison, CPA", role: "Contador", cat: "accountant", phone: "", email: "" },
+          { id: uid(), name: "Linda Torres", role: "Asesora financiera – USAA", cat: "financial", phone: "", email: "" },
+          { id: uid(), name: "Maria & Kids", role: "Familia", cat: "family", phone: "", email: "" },
+        ],
+        txns: [
+          { id: uid(), label: "BAH Allowance", amount: 2800, type: "income", cat: "Militar", date: month + "01" },
+          { id: uid(), label: "VA Hospital – nómina", amount: 9400, type: "income", cat: "Médico", date: month + "01" },
+          { id: uid(), label: "Hipoteca", amount: 2100, type: "expense", cat: "Fijo", date: month + "01" },
+          { id: uid(), label: "Contribución TSP", amount: 1500, type: "saving", cat: "Retiro", date: month + "01" },
+          { id: uid(), label: "Costco", amount: 312, type: "expense", cat: "Personal", date: month + "03" },
+          { id: uid(), label: "Donación – St. Jude's", amount: 500, type: "giving", cat: "Donación", date: month + "05" },
+          { id: uid(), label: "AMEX Cashback", amount: 187, type: "income", cat: "Cashback", date: month + "07" },
+          { id: uid(), label: "Servicios", amount: 280, type: "expense", cat: "Fijo", date: month + "08" },
+        ],
+        budgets: { expense: 3400, saving: 2000, giving: 600 },
+        taxDocs: [
+          { id: uid(), doc: "W-2 (VA Hospital)", done: false },
+          { id: uid(), doc: "W-2 (Pago militar)", done: true },
+          { id: uid(), doc: "1099-INT (USAA)", done: true },
+          { id: uid(), doc: "Estado de interés hipotecario (1098)", done: false },
+          { id: uid(), doc: "Recibos de donaciones", done: false },
+          { id: uid(), doc: "Estado anual TSP", done: true },
+        ],
+        settings: { name: "Doctor", initials: "MD", taxDeadline: addDays(t, 4), taxContact: "Mark", accessCode: "" },
+        chat: [],
+      };
+    }
+
+    // ── Persistence (saved on this device) ─────────────────────────────────────
+    const STORE_KEY = "enaft:data:v2";
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return { ...makeSeed(), ...JSON.parse(raw) };
+      } catch {}
+      return makeSeed();
+    }
+
+    // ── Small UI pieces ────────────────────────────────────────────────────────
     const Badge = ({ label, color }) => (
       <span style={{
         background: color + "22", color, border: `1px solid ${color}44`,
@@ -114,328 +190,332 @@
         letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap",
       }}>{label}</span>
     );
-
-    const Dot = ({ level }) => (
-      <span style={{
-        width: 7, height: 7, borderRadius: "50%", flexShrink: 0, display: "inline-block",
-        background: level === "high" ? C.red : level === "medium" ? C.gold : C.textDim,
-      }} />
+    const Dot = ({ color }) => (
+      <span style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, display: "inline-block", background: color }} />
+    );
+    const SectionLabel = ({ children, color = C.textMid }) => (
+      <div style={{ fontSize: 11, color, letterSpacing: "0.08em", margin: "4px 0 8px", fontWeight: 600 }}>{children}</div>
+    );
+    const Empty = ({ children }) => (
+      <div style={{ textAlign: "center", color: C.textDim, fontSize: 13, padding: "28px 12px" }}>{children}</div>
+    );
+    const inputStyle = {
+      width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10,
+      padding: "10px 14px", color: C.text, outline: "none", colorScheme: "dark",
+    };
+    function Field({ label, children }) {
+      return (
+        <div style={{ marginBottom: 14 }}>
+          <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>{label}</label>
+          {children}
+        </div>
+      );
+    }
+    function Chips({ options, value, onChange }) {
+      return (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {Object.entries(options).map(([key, o]) => (
+            <button key={key} type="button" onClick={() => onChange(key)} style={{
+              padding: "6px 14px", borderRadius: 20, border: `1px solid ${o.color}44`,
+              background: value === key ? o.color + "33" : "transparent",
+              color: value === key ? o.color : C.textMid, fontSize: 12, fontWeight: 600, cursor: "pointer",
+            }}>{o.label}</button>
+          ))}
+        </div>
+      );
+    }
+    const PrimaryButton = ({ onClick, from, to, children }) => (
+      <button onClick={onClick} style={{
+        width: "100%", padding: 14, borderRadius: 12, border: "none",
+        background: `linear-gradient(90deg, ${from}, ${to})`,
+        color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
+      }}>{children}</button>
+    );
+    const DeleteButton = ({ onClick }) => (
+      <button onClick={onClick} style={{
+        width: "100%", padding: 12, borderRadius: 12, marginTop: 10,
+        border: `1px solid ${C.red}44`, background: "transparent",
+        color: C.red, fontWeight: 700, fontSize: 13, cursor: "pointer",
+      }}>Eliminar</button>
+    );
+    const AddButton = ({ onClick, color, children }) => (
+      <button onClick={onClick} style={{
+        width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${color}66`,
+        background: color + "22", color, fontWeight: 700, fontSize: 14, cursor: "pointer",
+      }}>{children}</button>
+    );
+    const Pills = ({ items, value, onChange, color }) => (
+      <div style={{ display: "flex", gap: 8, padding: "12px 16px", overflowX: "auto", flexShrink: 0 }}>
+        {items.map(([key, label]) => (
+          <button key={key} onClick={() => onChange(key)} style={{
+            flexShrink: 0, padding: "7px 14px", borderRadius: 20, border: "none", cursor: "pointer",
+            background: value === key ? color : C.surface, color: value === key ? C.bg : C.textMid,
+            fontWeight: 600, fontSize: 12,
+          }}>{label}</button>
+        ))}
+      </div>
     );
 
     // ── Icons ──────────────────────────────────────────────────────────────────
-    const IcoCalendar = ({ on }) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.accent : C.textDim} strokeWidth="1.8">
-        <rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>
-      </svg>
+    const Svg = ({ color, children, size = 22, w = 1.8 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</svg>
     );
-    const IcoNetwork = ({ on }) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.purple : C.textDim} strokeWidth="1.8">
-        <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
-      </svg>
-    );
-    const IcoAI = ({ on }) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.green : C.textDim} strokeWidth="1.8">
-        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-      </svg>
-    );
-    const IcoFinance = ({ on }) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.gold : C.textDim} strokeWidth="1.8">
-        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 100 7h5a3.5 3.5 0 110 7H6"/>
-      </svg>
-    );
-    const IcoTasks = ({ on }) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? C.red : C.textDim} strokeWidth="1.8">
-        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
-      </svg>
-    );
-    const IcoHome = () => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={C.bg} strokeWidth="2.2">
-        <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
-        <polyline points="9 22 9 12 15 12 15 22"/>
-      </svg>
-    );
-    const IcoSend = () => (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.bg} strokeWidth="2.5">
-        <path d="M22 2L11 13M22 2L15 22l-4-9-9-4z"/>
-      </svg>
-    );
-    const IcoCheck = () => (
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={C.bg} strokeWidth="3">
-        <path d="M20 6L9 17l-5-5"/>
-      </svg>
-    );
-    const IcoX = () => (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textMid} strokeWidth="2">
-        <path d="M18 6L6 18M6 6l12 12"/>
-      </svg>
-    );
+    const IcoCalendar = ({ c }) => <Svg color={c}><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></Svg>;
+    const IcoNetwork  = ({ c }) => <Svg color={c}><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></Svg>;
+    const IcoAI       = ({ c }) => <Svg color={c}><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></Svg>;
+    const IcoFinance  = ({ c }) => <Svg color={c}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 100 7h5a3.5 3.5 0 110 7H6"/></Svg>;
+    const IcoTasks    = ({ c, size }) => <Svg color={c} size={size}><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></Svg>;
+    const IcoHome     = () => <Svg color={C.bg} w={2.2}><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></Svg>;
+    const IcoSend     = () => <Svg color={C.bg} size={16} w={2.5}><path d="M22 2L11 13M22 2L15 22l-4-9-9-4z"/></Svg>;
+    const IcoCheck    = () => <Svg color={C.bg} size={12} w={3}><path d="M20 6L9 17l-5-5"/></Svg>;
+    const IcoX        = () => <Svg color={C.textMid} size={18} w={2}><path d="M18 6L6 18M6 6l12 12"/></Svg>;
 
-    // ── Modal ──────────────────────────────────────────────────────────────────
+    // ── Modal (bottom sheet) ───────────────────────────────────────────────────
     function Modal({ title, onClose, children }) {
-      return (
-        <div style={{
-          position: "fixed", inset: 0, zIndex: 100,
-          background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "flex-end",
-        }} onClick={onClose}>
+      // Portal to <body> so the sheet sits above everything (the tab container is animated/transformed).
+      return ReactDOM.createPortal(
+        <div style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "flex-end" }} onClick={onClose}>
           <div style={{
-            width: "100%", maxWidth: 420, margin: "0 auto",
+            width: "100%", maxWidth: 430, margin: "0 auto", maxHeight: "88dvh", overflowY: "auto",
             background: C.surface, borderRadius: "20px 20px 0 0",
-            padding: "24px 20px 36px", animation: "slideUp 0.3s ease",
+            padding: "24px 20px calc(24px + env(safe-area-inset-bottom))", animation: "slideUp 0.3s ease",
           }} onClick={e => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
               <span style={{ fontSize: 16, fontWeight: 700, color: C.text, fontFamily: "'Syne',sans-serif" }}>{title}</span>
-              <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}><IcoX /></button>
+              <button onClick={onClose} aria-label="Cerrar" style={{ background: "none", border: "none", cursor: "pointer" }}><IcoX /></button>
             </div>
             {children}
           </div>
-        </div>
+        </div>,
+        document.body
       );
     }
 
-    // ── EVENTS ─────────────────────────────────────────────────────────────────
-    function EventsTab() {
-      const [events, setEvents] = useState(INIT_EVENTS);
-      const [showModal, setShowModal] = useState(false);
-      const [form, setForm] = useState({ time: "", title: "", cat: "work", dur: "30 min" });
-      const catColors = { work: C.work, personal: C.personal, health: C.health, finance: C.finance, taxes: C.taxes };
-      const days = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
-      const dates = [14,15,16,17,18,19,20];
+    // Generic add/edit hook: returns [editing, open(item|null), close]
+    function useEditor() {
+      const [editing, setEditing] = useState(null);
+      return [editing, item => setEditing(item), () => setEditing(null)];
+    }
+    const upsert = (list, { isNew, ...item }) => list.some(x => x.id === item.id) ? list.map(x => x.id === item.id ? item : x) : [...list, item];
 
-      const addEvent = () => {
-        if (!form.title || !form.time) return;
-        setEvents(ev => [...ev, { ...form, id: Date.now(), color: catColors[form.cat] }]);
-        setShowModal(false);
-        setForm({ time: "", title: "", cat: "work", dur: "30 min" });
+    // ── EVENTS ─────────────────────────────────────────────────────────────────
+    function EventsTab({ events, setEvents }) {
+      const today = todayISO();
+      const [day, setDay] = useState(today);
+      const [editing, open, close] = useEditor();
+      const weekStart = addDays(day, -fromISO(day).getDay());
+      const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+      const dayEvents = events.filter(e => e.date === day).sort((a, b) => a.time.localeCompare(b.time));
+      const d = fromISO(day);
+
+      const save = () => {
+        if (!editing.title.trim() || !editing.time || !editing.date) return;
+        setEvents(ev => upsert(ev, { ...editing, title: editing.title.trim() }));
+        setDay(editing.date);
+        close();
       };
 
       return (
-        <div style={{ paddingBottom: 20 }}>
-          {/* Week strip */}
-          <div style={{ background: C.surface, padding: "12px 16px", marginBottom: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              {days.map((d, i) => (
-                <div key={d} style={{ textAlign: "center", flex: 1 }}>
-                  <div style={{ fontSize: 10, color: C.textMid, marginBottom: 4 }}>{d}</div>
-                  <div style={{
-                    width: 30, height: 30, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto",
-                    background: dates[i] === 19 ? C.accent : "transparent",
-                    color: dates[i] === 19 ? C.bg : C.text,
-                    fontSize: 13, fontWeight: dates[i] === 19 ? 700 : 400,
-                  }}>{dates[i]}</div>
-                </div>
-              ))}
+        <div style={{ paddingBottom: 90 }}>
+          <div style={{ background: C.surface, padding: "10px 8px 12px", marginBottom: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 8px 10px" }}>
+              <button onClick={() => setDay(addDays(day, -7))} style={navBtn}>‹</button>
+              <span style={{ fontSize: 13, color: C.text, fontWeight: 600, textTransform: "capitalize" }}>{MONTHS[d.getMonth()]} {d.getFullYear()}</span>
+              <button onClick={() => setDay(addDays(day, 7))} style={navBtn}>›</button>
+            </div>
+            <div style={{ display: "flex" }}>
+              {week.map(iso => {
+                const sel = iso === day, isToday = iso === today;
+                const has = events.some(e => e.date === iso);
+                return (
+                  <button key={iso} onClick={() => setDay(iso)} style={{ flex: 1, textAlign: "center", background: "none", border: "none", cursor: "pointer" }}>
+                    <div style={{ fontSize: 10, color: C.textMid, marginBottom: 4 }}>{DAYS[fromISO(iso).getDay()]}</div>
+                    <div style={{
+                      width: 32, height: 32, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto",
+                      background: sel ? C.accent : "transparent", border: isToday && !sel ? `1px solid ${C.accent}` : "1px solid transparent",
+                      color: sel ? C.bg : C.text, fontSize: 13, fontWeight: sel ? 700 : 400,
+                    }}>{fromISO(iso).getDate()}</div>
+                    <div style={{ height: 4, width: 4, borderRadius: 2, margin: "4px auto 0", background: has ? C.accent : "transparent" }} />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Events */}
           <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-            {events.sort((a,b)=>a.time.localeCompare(b.time)).map(ev => (
-              <div key={ev.id} style={{
-                background: C.surface, borderRadius: 12, padding: "12px 14px",
-                display: "flex", gap: 12, alignItems: "center",
-                borderLeft: `3px solid ${ev.color}`,
-              }}>
-                <div style={{ width: 46, textAlign: "center", flexShrink: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: ev.color, fontFamily: "'Syne',sans-serif" }}>{ev.time}</div>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 3 }}>{ev.title}</div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <span style={{ fontSize: 11, color: C.textMid }}>{ev.dur}</span>
-                    <Badge label={ev.cat} color={ev.color} />
+            {dayEvents.length === 0 && <Empty>No hay eventos este día.</Empty>}
+            {dayEvents.map(ev => {
+              const cat = EVENT_CATS[ev.cat] || EVENT_CATS.work;
+              return (
+                <div key={ev.id} onClick={() => open(ev)} style={{
+                  background: C.surface, borderRadius: 12, padding: "12px 14px", cursor: "pointer",
+                  display: "flex", gap: 12, alignItems: "center", borderLeft: `3px solid ${cat.color}`,
+                }}>
+                  <div style={{ width: 62, flexShrink: 0, fontSize: 12, fontWeight: 700, color: cat.color, fontFamily: "'Syne',sans-serif" }}>{fmt12(ev.time)}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 3 }}>{ev.title}</div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      {ev.dur && <span style={{ fontSize: 11, color: C.textMid }}>{ev.dur}</span>}
+                      <Badge label={cat.label} color={cat.color} />
+                    </div>
                   </div>
                 </div>
-                <div style={{ width: 8, height: 8, borderRadius: "50%", background: ev.color, flexShrink: 0 }} />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div style={{ padding: "20px 16px 0" }}>
-            <button onClick={() => setShowModal(true)} style={{
-              width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.accentSoft}`,
-              background: C.accentDim, color: C.accent, fontWeight: 700, fontSize: 14, cursor: "pointer",
-            }}>+ AGREGAR EVENTO</button>
+            <AddButton color={C.accent} onClick={() => open({ id: uid(), date: day, time: "", title: "", cat: "work", dur: "30 min", isNew: true })}>+ AGREGAR EVENTO</AddButton>
           </div>
 
-          {showModal && (
-            <Modal title="Nuevo Evento" onClose={() => setShowModal(false)}>
-              {[
-                { label: "Hora", key: "time", type: "time" },
-                { label: "Título", key: "title", type: "text", placeholder: "ej. Rounds de cardiología" },
-                { label: "Duración", key: "dur", type: "text", placeholder: "ej. 60 min" },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>{f.label}</label>
-                  <input type={f.type} placeholder={f.placeholder || ""}
-                    value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
-                    style={{
-                      width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10,
-                      padding: "10px 14px", color: C.text, fontSize: 14, outline: "none",
-                      colorScheme: "dark",
-                    }}
-                  />
-                </div>
-              ))}
-              <div style={{ marginBottom: 18 }}>
-                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Categoría</label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {Object.entries({ work: C.work, personal: C.personal, health: C.health, finance: C.finance, taxes: C.taxes }).map(([cat, col]) => (
-                    <button key={cat} onClick={() => setForm(p => ({ ...p, cat }))} style={{
-                      padding: "6px 14px", borderRadius: 20, border: `1px solid ${col}44`,
-                      background: form.cat === cat ? col + "33" : "transparent",
-                      color: form.cat === cat ? col : C.textMid, fontSize: 12, fontWeight: 600, cursor: "pointer",
-                      textTransform: "capitalize",
-                    }}>{cat}</button>
-                  ))}
-                </div>
+          {editing && (
+            <Modal title={editing.isNew ? "Nuevo evento" : "Editar evento"} onClose={close}>
+              <Field label="Título"><input style={inputStyle} placeholder="ej. Rounds de cardiología" value={editing.title} onChange={e => open({ ...editing, title: e.target.value })} /></Field>
+              <div style={{ display: "flex", gap: 10 }}>
+                <div style={{ flex: 1 }}><Field label="Fecha"><input type="date" style={inputStyle} value={editing.date} onChange={e => open({ ...editing, date: e.target.value })} /></Field></div>
+                <div style={{ flex: 1 }}><Field label="Hora"><input type="time" style={inputStyle} value={editing.time} onChange={e => open({ ...editing, time: e.target.value })} /></Field></div>
               </div>
-              <button onClick={addEvent} style={{
-                width: "100%", padding: 14, borderRadius: 12, border: "none",
-                background: `linear-gradient(90deg, ${C.accent}, ${C.green})`,
-                color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
-              }}>GUARDAR EVENTO</button>
+              <Field label="Duración"><input style={inputStyle} placeholder="ej. 60 min" value={editing.dur} onChange={e => open({ ...editing, dur: e.target.value })} /></Field>
+              <Field label="Categoría"><Chips options={EVENT_CATS} value={editing.cat} onChange={cat => open({ ...editing, cat })} /></Field>
+              <PrimaryButton onClick={save} from={C.accent} to={C.green}>GUARDAR EVENTO</PrimaryButton>
+              {!editing.isNew && <DeleteButton onClick={() => { setEvents(ev => ev.filter(x => x.id !== editing.id)); close(); }} />}
             </Modal>
           )}
         </div>
       );
     }
+    const navBtn = { background: "none", border: "none", color: C.textMid, fontSize: 22, cursor: "pointer", padding: "0 10px" };
 
     // ── NETWORK ────────────────────────────────────────────────────────────────
-    function NetworkTab() {
-      const [contacts, setContacts] = useState(CONTACTS);
+    function NetworkTab({ contacts, setContacts }) {
       const [filter, setFilter] = useState("all");
-      const [showModal, setShowModal] = useState(false);
-      const [form, setForm] = useState({ name: "", role: "", cat: "medical" });
-      const cats = ["all","military","medical","family","financial","accountant"];
-      const catColors = { military: C.work, medical: C.health, family: C.personal, financial: C.gold, accountant: C.taxes };
-      const filtered = filter === "all" ? contacts : contacts.filter(c => c.cat === filter);
+      const [query, setQuery] = useState("");
+      const [editing, open, close] = useEditor();
+      const q = query.trim().toLowerCase();
+      const filtered = contacts
+        .filter(c => filter === "all" || c.cat === filter)
+        .filter(c => !q || `${c.name} ${c.role}`.toLowerCase().includes(q))
+        .sort((a, b) => a.name.localeCompare(b.name));
 
-      const addContact = () => {
-        if (!form.name) return;
-        const col = catColors[form.cat] || C.accent;
-        setContacts(c => [...c, { ...form, id: Date.now(), initials: form.name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase(), color: col }]);
-        setShowModal(false);
-        setForm({ name: "", role: "", cat: "medical" });
+      const save = () => {
+        if (!editing.name.trim()) return;
+        setContacts(cs => upsert(cs, { ...editing, name: editing.name.trim() }));
+        close();
       };
+      const initials = name => name.split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
       return (
-        <div style={{ paddingBottom: 20 }}>
-          <div style={{ display: "flex", gap: 8, padding: "12px 16px", overflowX: "auto" }}>
-            {cats.map(c => (
-              <button key={c} onClick={() => setFilter(c)} style={{
-                flexShrink: 0, padding: "6px 14px", borderRadius: 20, border: "none", cursor: "pointer",
-                background: filter === c ? C.purple : C.surface, color: filter === c ? C.bg : C.textMid,
-                fontWeight: 600, fontSize: 12, textTransform: "capitalize",
-              }}>{c}</button>
-            ))}
+        <div style={{ paddingBottom: 90 }}>
+          <div style={{ padding: "12px 16px 0" }}>
+            <input style={{ ...inputStyle, background: C.surface, borderRadius: 24 }} placeholder="Buscar contacto…" value={query} onChange={e => setQuery(e.target.value)} />
           </div>
+          <Pills items={[["all", "Todos"], ...Object.entries(CONTACT_CATS).map(([k, v]) => [k, v.label])]} value={filter} onChange={setFilter} color={C.purple} />
           <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-            {filtered.map(ct => (
-              <div key={ct.id} style={{ background: C.surface, borderRadius: 12, padding: "14px", display: "flex", alignItems: "center", gap: 14 }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
-                  background: ct.color + "22", border: `2px solid ${ct.color}44`,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  color: ct.color, fontSize: 13, fontWeight: 800,
-                }}>{ct.initials}</div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{ct.name}</div>
-                  <div style={{ fontSize: 12, color: C.textMid, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ct.role}</div>
+            {filtered.length === 0 && <Empty>No hay contactos.</Empty>}
+            {filtered.map(ct => {
+              const cat = CONTACT_CATS[ct.cat] || CONTACT_CATS.medical;
+              return (
+                <div key={ct.id} onClick={() => open(ct)} style={{ background: C.surface, borderRadius: 12, padding: 14, display: "flex", alignItems: "center", gap: 14, cursor: "pointer" }}>
+                  <div style={{
+                    width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
+                    background: cat.color + "22", border: `2px solid ${cat.color}44`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    color: cat.color, fontSize: 13, fontWeight: 800,
+                  }}>{initials(ct.name)}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{ct.name}</div>
+                    <div style={{ fontSize: 12, color: C.textMid, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ct.role}</div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }} onClick={e => e.stopPropagation()}>
+                    {ct.phone && <a href={`tel:${ct.phone}`} style={quickLink(C.green)} aria-label="Llamar">📞</a>}
+                    {ct.email && <a href={`mailto:${ct.email}`} style={quickLink(C.accent)} aria-label="Correo">✉️</a>}
+                    {!ct.phone && !ct.email && <Badge label={cat.label} color={cat.color} />}
+                  </div>
                 </div>
-                <Badge label={ct.cat} color={ct.color} />
-              </div>
-            ))}
+              );
+            })}
           </div>
           <div style={{ padding: "20px 16px 0" }}>
-            <button onClick={() => setShowModal(true)} style={{
-              width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.purple}66`,
-              background: C.purpleDim, color: C.purple, fontWeight: 700, fontSize: 14, cursor: "pointer",
-            }}>+ AGREGAR CONTACTO</button>
+            <AddButton color={C.purple} onClick={() => open({ id: uid(), name: "", role: "", cat: "medical", phone: "", email: "", isNew: true })}>+ AGREGAR CONTACTO</AddButton>
           </div>
 
-          {showModal && (
-            <Modal title="Nuevo Contacto" onClose={() => setShowModal(false)}>
-              {[
-                { label: "Nombre", key: "name", placeholder: "Dr. Ana López" },
-                { label: "Rol / Cargo", key: "role", placeholder: "Jefe de Medicina" },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>{f.label}</label>
-                  <input placeholder={f.placeholder} value={form[f.key]}
-                    onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
-                    style={{
-                      width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10,
-                      padding: "10px 14px", color: C.text, fontSize: 14, outline: "none",
-                    }}
-                  />
-                </div>
-              ))}
-              <div style={{ marginBottom: 18 }}>
-                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Categoría</label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {Object.keys(catColors).map(cat => (
-                    <button key={cat} onClick={() => setForm(p => ({ ...p, cat }))} style={{
-                      padding: "6px 14px", borderRadius: 20, border: `1px solid ${catColors[cat]}44`,
-                      background: form.cat === cat ? catColors[cat] + "33" : "transparent",
-                      color: form.cat === cat ? catColors[cat] : C.textMid,
-                      fontSize: 12, fontWeight: 600, cursor: "pointer", textTransform: "capitalize",
-                    }}>{cat}</button>
-                  ))}
-                </div>
-              </div>
-              <button onClick={addContact} style={{
-                width: "100%", padding: 14, borderRadius: 12, border: "none",
-                background: `linear-gradient(90deg, ${C.purple}, ${C.accent})`,
-                color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
-              }}>GUARDAR CONTACTO</button>
+          {editing && (
+            <Modal title={editing.isNew ? "Nuevo contacto" : "Editar contacto"} onClose={close}>
+              <Field label="Nombre"><input style={inputStyle} placeholder="Dra. Ana López" value={editing.name} onChange={e => open({ ...editing, name: e.target.value })} /></Field>
+              <Field label="Rol / cargo"><input style={inputStyle} placeholder="Jefa de Medicina" value={editing.role} onChange={e => open({ ...editing, role: e.target.value })} /></Field>
+              <Field label="Teléfono"><input type="tel" style={inputStyle} placeholder="+1 555 123 4567" value={editing.phone || ""} onChange={e => open({ ...editing, phone: e.target.value })} /></Field>
+              <Field label="Correo"><input type="email" style={inputStyle} placeholder="nombre@correo.com" value={editing.email || ""} onChange={e => open({ ...editing, email: e.target.value })} /></Field>
+              <Field label="Categoría"><Chips options={CONTACT_CATS} value={editing.cat} onChange={cat => open({ ...editing, cat })} /></Field>
+              <PrimaryButton onClick={save} from={C.purple} to={C.accent}>GUARDAR CONTACTO</PrimaryButton>
+              {!editing.isNew && <DeleteButton onClick={() => { setContacts(cs => cs.filter(x => x.id !== editing.id)); close(); }} />}
             </Modal>
           )}
         </div>
       );
     }
+    const quickLink = color => ({
+      width: 34, height: 34, borderRadius: "50%", background: color + "22", border: `1px solid ${color}44`,
+      display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, textDecoration: "none",
+    });
 
     // ── ASSISTANT ──────────────────────────────────────────────────────────────
-    function AssistantTab() {
-      const [messages, setMessages] = useState(AI_INIT);
+    function buildContext(data) {
+      const t = todayISO();
+      const evs = data.events.filter(e => e.date >= t && e.date <= addDays(t, 7)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      const pending = data.tasks.filter(x => !x.done);
+      const m = monthSummary(data.txns, t.slice(0, 7));
+      const missing = data.taxDocs.filter(d => !d.done).map(d => d.doc);
+      return [
+        `Hoy: ${DAYS_LONG[fromISO(t).getDay()]} ${t}.`,
+        `Eventos próximos 7 días: ${evs.length ? evs.map(e => `${e.date} ${e.time} ${e.title} (${(EVENT_CATS[e.cat] || {}).label || e.cat})`).join("; ") : "ninguno"}.`,
+        `Tareas pendientes: ${pending.length ? pending.map(x => `${x.text} [prioridad ${PRIORITIES[x.priority].label}, vence ${x.due || "sin fecha"}]`).join("; ") : "ninguna"}.`,
+        `Finanzas del mes: ingresos ${money(m.income)}, gastos ${money(m.expense)}, ahorro ${money(m.saving)}, donaciones ${money(m.giving)}, neto ${m.net < 0 ? "-" : ""}${money(m.net)}.`,
+        `Documentos fiscales faltantes (fecha límite ${data.settings.taxDeadline || "sin fecha"}): ${missing.length ? missing.join("; ") : "ninguno"}.`,
+      ].join("\n");
+    }
+
+    function AssistantTab({ data, chat, setChat }) {
       const [input, setInput] = useState("");
       const [loading, setLoading] = useState(false);
       const bottomRef = useRef(null);
+      const name = data.settings.name || "Doctor";
+      const greeting = { role: "assistant", text: `Hola, ${name}. Conozco tu agenda, tareas y finanzas de esta app. ¿En qué te ayudo?` };
+      const shown = chat.length ? chat : [greeting];
 
-      useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+      useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat, loading]);
 
-      const QUICK = ["Prioriza mi semana", "Checklist de impuestos", "Optimizar TSP", "Mejor tarjeta cashback"];
+      const QUICK = ["Prioriza mi semana", "¿Qué me falta para impuestos?", "Resume mis finanzas del mes", "Optimizar TSP"];
 
       const send = async (text) => {
-        const msg = text || input.trim();
-        if (!msg) return;
+        const msg = (text ?? input).trim();
+        if (!msg || loading) return;
         setInput("");
-        setMessages(m => [...m, { role: "user", text: msg }]);
+        const next = [...chat, { role: "user", text: msg }];
+        setChat(next);
         setLoading(true);
-        try {
-          const res = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: "claude-sonnet-4-6",
-              max_tokens: 1000,
-              system: `Eres el Asistente ENAFT — ejecutivo personal de un médico militar. Usuario: médico en el VA Hospital y oficial militar. Le importan: finanzas (TSP, USAA, beneficios VA, cashback, hipoteca), impuestos, carrera médica, deberes militares, familia, y donaciones caritativas. Respuestas CORTAS (2-5 oraciones), directas y orientadas a la acción. Sin relleno. En español.`,
-              messages: [
-                ...messages.map(m => ({ role: m.role, content: m.text })),
-                { role: "user", content: msg }
-              ],
-            }),
-          });
-          const data = await res.json();
-          const reply = data.content?.[0]?.text || "Hubo un problema. Intenta de nuevo.";
-          setMessages(m => [...m, { role: "assistant", text: reply }]);
-        } catch {
-          setMessages(m => [...m, { role: "assistant", text: "Error de conexión. Intenta de nuevo." }]);
+        let reply;
+        if (!navigator.onLine) {
+          reply = "Sin conexión. El asistente necesita internet; el resto de la app funciona sin conexión.";
+        } else {
+          try {
+            const headers = { "Content-Type": "application/json" };
+            if (data.settings.accessCode) headers["x-enaft-code"] = data.settings.accessCode;
+            const res = await fetch("/api/chat", {
+              method: "POST", headers,
+              body: JSON.stringify({ messages: next.map(m => ({ role: m.role, content: m.text })), context: buildContext(data) }),
+            });
+            const out = await res.json().catch(() => ({}));
+            reply = res.ok ? out.reply : `⚠️ ${out.error || "Error del servidor (" + res.status + ")."}`;
+          } catch {
+            reply = "⚠️ Error de conexión. Intenta de nuevo.";
+          }
         }
+        setChat(c => [...c, { role: "assistant", text: reply, error: reply.startsWith("⚠️") || reply.startsWith("Sin conexión") }]);
         setLoading(false);
       };
 
       return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+        <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
           <div style={{ display: "flex", gap: 8, padding: "12px 16px", overflowX: "auto", flexShrink: 0 }}>
             {QUICK.map(p => (
               <button key={p} onClick={() => send(p)} style={{
@@ -444,9 +524,15 @@
                 color: C.green, fontWeight: 500, fontSize: 12, cursor: "pointer",
               }}>{p}</button>
             ))}
+            {chat.length > 0 && (
+              <button onClick={() => setChat([])} style={{
+                flexShrink: 0, padding: "6px 14px", borderRadius: 20, border: `1px solid ${C.border}`,
+                background: "transparent", color: C.textMid, fontSize: 12, cursor: "pointer",
+              }}>Nueva conversación</button>
+            )}
           </div>
-          <div style={{ flex: 1, overflowY: "auto", padding: "0 16px 12px" }}>
-            {messages.map((m, i) => (
+          <div style={{ flex: 1, overflowY: "auto", padding: "0 16px 12px", minHeight: 0 }}>
+            {shown.map((m, i) => (
               <div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start", marginBottom: 12 }}>
                 {m.role === "assistant" && (
                   <div style={{
@@ -457,219 +543,257 @@
                   }}>AI</div>
                 )}
                 <div style={{
-                  maxWidth: "78%", padding: "10px 14px",
+                  maxWidth: "80%", padding: "10px 14px",
                   borderRadius: m.role === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                  background: m.role === "user" ? C.accentDim : C.surface,
-                  border: `1px solid ${m.role === "user" ? C.accentSoft : C.border}`,
-                  color: C.text, fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap",
+                  background: m.role === "user" ? C.accentDim : m.error ? C.redDim : C.surface,
+                  border: `1px solid ${m.role === "user" ? C.accentSoft : m.error ? C.red + "44" : C.border}`,
+                  color: C.text, fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word",
                 }}>{m.text}</div>
               </div>
             ))}
             {loading && (
-              <div style={{ display: "flex", gap: 6, padding: "10px 0" }}>
-                {[0,1,2].map(i => (
-                  <div key={i} style={{
-                    width: 7, height: 7, borderRadius: "50%", background: C.green,
-                    animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite`,
-                  }} />
-                ))}
+              <div style={{ display: "flex", gap: 6, padding: "10px 0 10px 36px" }}>
+                {[0, 1, 2].map(i => <div key={i} style={{ width: 7, height: 7, borderRadius: "50%", background: C.green, animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }} />)}
               </div>
             )}
             <div ref={bottomRef} />
           </div>
-          <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, flexShrink: 0 }}>
-            <input value={input} onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && send()}
-              placeholder="Pregunta a tu asistente…"
-              style={{
-                flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 24,
-                padding: "10px 16px", color: C.text, fontSize: 13, outline: "none",
-              }}
-            />
-            <button onClick={() => send()} style={{
-              width: 42, height: 42, borderRadius: "50%", background: C.green, border: "none",
+          <form onSubmit={e => { e.preventDefault(); send(); }} style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, flexShrink: 0 }}>
+            <input value={input} onChange={e => setInput(e.target.value)} placeholder="Pregunta a tu asistente…" enterKeyHint="send"
+              style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 24, padding: "10px 16px", color: C.text, outline: "none" }} />
+            <button type="submit" disabled={loading} aria-label="Enviar" style={{
+              width: 44, height: 44, borderRadius: "50%", background: C.green, border: "none", opacity: loading ? 0.5 : 1,
               cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
             }}><IcoSend /></button>
-          </div>
+          </form>
         </div>
       );
     }
 
     // ── FINANCE ────────────────────────────────────────────────────────────────
-    function FinanceTab() {
+    function monthSummary(txns, ym) {
+      const s = { income: 0, expense: 0, saving: 0, giving: 0 };
+      txns.filter(t => t.date.startsWith(ym)).forEach(t => { s[t.type] += Math.abs(Number(t.amount) || 0); });
+      return { ...s, net: s.income - s.expense - s.saving - s.giving };
+    }
+
+    function FinanceTab({ data, setTxns, setBudgets, setTaxDocs, setSettings }) {
       const [section, setSection] = useState("overview");
-      const income = TRANSACTIONS.filter(t => t.type === "income").reduce((s,t) => s+t.amount, 0);
-      const expenses = Math.abs(TRANSACTIONS.filter(t => t.type === "expense").reduce((s,t) => s+t.amount, 0));
-      const savings = Math.abs(TRANSACTIONS.filter(t => t.type === "saving").reduce((s,t) => s+t.amount, 0));
-      const giving = Math.abs(TRANSACTIONS.filter(t => t.type === "giving").reduce((s,t) => s+t.amount, 0));
-      const net = income - expenses - savings - giving;
-      const SECS = ["overview","transacciones","presupuesto","docs fiscales"];
+      const [ym, setYm] = useState(todayISO().slice(0, 7));
+      const [editing, open, close] = useEditor();
+      const [docEdit, setDocEdit] = useState(null);
+      const [budgetEdit, setBudgetEdit] = useState(null);
+      const m = monthSummary(data.txns, ym);
+      const monthTx = data.txns.filter(t => t.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date));
+      const [y, mo] = ym.split("-").map(Number);
+      const shiftMonth = n => { const d = new Date(y, mo - 1 + n, 1); setYm(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); };
+      const cashback = monthTx.filter(t => t.type === "income" && /cashback/i.test(t.label + t.cat)).reduce((s, t) => s + Number(t.amount), 0);
+      const missing = data.taxDocs.filter(d => !d.done).length;
+      const deadline = data.settings.taxDeadline;
+      const daysLeft = deadline ? daysBetween(todayISO(), deadline) : null;
+
+      const saveTx = () => {
+        const amount = Math.abs(parseFloat(String(editing.amount).replace(/[$,]/g, "")));
+        if (!editing.label.trim() || !amount || !editing.date) return;
+        setTxns(ts => upsert(ts, { ...editing, label: editing.label.trim(), amount }));
+        close();
+      };
 
       return (
-        <div style={{ paddingBottom: 20 }}>
-          <div style={{ display: "flex", gap: 6, padding: "12px 16px", overflowX: "auto" }}>
-            {SECS.map(s => (
-              <button key={s} onClick={() => setSection(s)} style={{
-                flexShrink: 0, padding: "7px 14px", borderRadius: 20, border: "none", cursor: "pointer",
-                background: section === s ? C.gold : C.surface, color: section === s ? C.bg : C.textMid,
-                fontWeight: 600, fontSize: 12, textTransform: "capitalize",
-              }}>{s}</button>
-            ))}
-          </div>
+        <div style={{ paddingBottom: 90 }}>
+          <Pills items={[["overview", "Resumen"], ["tx", "Transacciones"], ["budget", "Presupuesto"], ["tax", "Docs fiscales"]]} value={section} onChange={setSection} color={C.gold} />
+
+          {section !== "tax" && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 16px 10px" }}>
+              <button onClick={() => shiftMonth(-1)} style={navBtn}>‹</button>
+              <span style={{ fontSize: 13, color: C.text, fontWeight: 600, textTransform: "capitalize" }}>{MONTHS[mo - 1]} {y}</span>
+              <button onClick={() => shiftMonth(1)} style={navBtn}>›</button>
+            </div>
+          )}
 
           {section === "overview" && (
             <div style={{ padding: "0 16px" }}>
-              <div style={{
-                background: `linear-gradient(135deg, ${C.gold}22, ${C.surface})`,
-                border: `1px solid ${C.gold}33`, borderRadius: 16, padding: 20, marginBottom: 16,
-              }}>
-                <div style={{ fontSize: 11, color: C.gold, letterSpacing: "0.1em", marginBottom: 4 }}>MAY 2025 · INGRESO NETO</div>
-                <div style={{ fontSize: 36, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em" }}>${net.toLocaleString()}</div>
+              <div style={{ background: `linear-gradient(135deg, ${C.gold}22, ${C.surface})`, border: `1px solid ${C.gold}33`, borderRadius: 16, padding: 20, marginBottom: 16 }}>
+                <div style={{ fontSize: 11, color: C.gold, letterSpacing: "0.1em", marginBottom: 4 }}>INGRESO NETO DEL MES</div>
+                <div style={{ fontSize: 36, fontWeight: 800, color: m.net < 0 ? C.red : C.text, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em" }}>{m.net < 0 ? "-" : ""}{money(m.net)}</div>
                 <div style={{ fontSize: 12, color: C.textMid, marginTop: 4 }}>Después de gastos, ahorros y donaciones</div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
                 {[
-                  { label:"Ingresos", val:income, color:C.green, icon:"↑" },
-                  { label:"Gastos", val:expenses, color:C.red, icon:"↓" },
-                  { label:"Ahorros", val:savings, color:C.accent, icon:"◈" },
-                  { label:"Donaciones", val:giving, color:C.gold, icon:"♥" },
+                  { label: "Ingresos", val: m.income, color: C.green, icon: "↑" },
+                  { label: "Gastos", val: m.expense, color: C.red, icon: "↓" },
+                  { label: "Ahorros", val: m.saving, color: C.accent, icon: "◈" },
+                  { label: "Donaciones", val: m.giving, color: C.gold, icon: "♥" },
                 ].map(s => (
                   <div key={s.label} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
                       <span style={{ color: s.color, fontSize: 14 }}>{s.icon}</span>
                       <span style={{ fontSize: 11, color: C.textMid }}>{s.label}</span>
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 700, color: s.color, fontFamily: "'Syne',sans-serif" }}>${s.val.toLocaleString()}</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: s.color, fontFamily: "'Syne',sans-serif" }}>{money(s.val)}</div>
                   </div>
                 ))}
               </div>
-              <div style={{ background: C.accentDim, border: `1px solid ${C.accentSoft}`, borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-                <span style={{ fontSize: 22 }}>💳</span>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: C.accent }}>$187 cashback este mes</div>
-                  <div style={{ fontSize: 11, color: C.textMid }}>AMEX Platinum · 3x en viajes médicos</div>
+              {cashback > 0 && (
+                <div style={{ background: C.accentDim, border: `1px solid ${C.accentSoft}`, borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+                  <span style={{ fontSize: 22 }}>💳</span>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.accent }}>{money(cashback)} de cashback este mes</div>
                 </div>
-              </div>
+              )}
+              <AddButton color={C.gold} onClick={() => open({ id: uid(), label: "", amount: "", type: "expense", cat: "", date: todayISO(), isNew: true })}>+ AGREGAR MOVIMIENTO</AddButton>
             </div>
           )}
 
-          {section === "transacciones" && (
+          {section === "tx" && (
             <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
-              {TRANSACTIONS.map(t => (
-                <div key={t.id} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-                  <div style={{
-                    width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-                    background: t.amount > 0 ? C.greenDim : C.redDim,
-                    display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16,
-                  }}>
-                    {t.type==="income"?"📥":t.type==="saving"?"🏦":t.type==="giving"?"🤲":"📤"}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{t.label}</div>
-                    <div style={{ fontSize: 11, color: C.textMid }}>{t.cat} · {t.date}</div>
-                  </div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: t.amount > 0 ? C.green : C.red, flexShrink: 0 }}>
-                    {t.amount > 0 ? "+" : ""}${Math.abs(t.amount).toLocaleString()}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {section === "presupuesto" && (
-            <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 14 }}>
-              {BUDGET_BARS.map(b => {
-                const pct = Math.min((b.used/b.total)*100, 100);
+              {monthTx.length === 0 && <Empty>Sin movimientos este mes.</Empty>}
+              {monthTx.map(t => {
+                const ty = TX_TYPES[t.type];
                 return (
-                  <div key={b.label} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{b.label}</span>
-                      <span style={{ fontSize: 12, color: b.color, fontWeight: 600 }}>${b.used.toLocaleString()} / ${b.total.toLocaleString()}</span>
+                  <div key={t.id} onClick={() => open({ ...t })} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                    <div style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0, background: ty.color + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>{ty.icon}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{t.label}</div>
+                      <div style={{ fontSize: 11, color: C.textMid }}>{[t.cat, fmtShort(t.date)].filter(Boolean).join(" · ")}</div>
                     </div>
-                    <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: "hidden" }}>
-                      <div style={{ height: "100%", width: `${pct}%`, background: b.color, borderRadius: 3 }} />
-                    </div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: ty.sign > 0 ? C.green : C.red, flexShrink: 0 }}>{ty.sign > 0 ? "+" : "−"}{money(t.amount)}</div>
                   </div>
                 );
               })}
+              <div style={{ marginTop: 12 }}>
+                <AddButton color={C.gold} onClick={() => open({ id: uid(), label: "", amount: "", type: "expense", cat: "", date: todayISO(), isNew: true })}>+ AGREGAR MOVIMIENTO</AddButton>
+              </div>
             </div>
           )}
 
-          {section === "docs fiscales" && (
+          {section === "budget" && (
+            <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+              {["expense", "saving", "giving"].map(type => {
+                const used = m[type], total = Number(data.budgets[type]) || 0;
+                const pct = total ? Math.min((used / total) * 100, 100) : 0;
+                const over = total && used > total;
+                const color = over ? C.red : TX_TYPES[type].color;
+                const label = { expense: "Gastos", saving: "Ahorro / TSP", giving: "Donaciones" }[type];
+                return (
+                  <div key={type} onClick={() => setBudgetEdit({ type, label, value: String(total) })} style={{ background: C.surface, borderRadius: 12, padding: 14, cursor: "pointer" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{label}</span>
+                      <span style={{ fontSize: 12, color, fontWeight: 600 }}>{money(used)} / {money(total)}</span>
+                    </div>
+                    <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: "hidden" }}>
+                      <div style={{ height: "100%", width: `${pct}%`, background: color, borderRadius: 3 }} />
+                    </div>
+                    {over && <div style={{ fontSize: 11, color: C.red, marginTop: 6 }}>Te pasaste por {money(used - total)}</div>}
+                  </div>
+                );
+              })}
+              <div style={{ fontSize: 11, color: C.textDim, textAlign: "center" }}>Toca una barra para cambiar el límite mensual.</div>
+            </div>
+          )}
+
+          {section === "tax" && (
             <div style={{ padding: "0 16px" }}>
               <div style={{ background: C.redDim, border: `1px solid ${C.red}44`, borderRadius: 12, padding: "12px 14px", marginBottom: 16 }}>
-                <div style={{ fontSize: 12, color: C.red, fontWeight: 700 }}>⚠ FECHA LÍMITE: Enviar docs a Mark antes del 23 de mayo</div>
+                <div style={{ fontSize: 12, color: C.red, fontWeight: 700 }}>
+                  {deadline ? `⚠ Fecha límite: ${fmtShort(deadline)}${daysLeft >= 0 ? ` (${daysLeft === 0 ? "hoy" : `en ${daysLeft} días`})` : " (vencida)"}` : "Sin fecha límite"}
+                  {data.settings.taxContact ? ` · enviar a ${data.settings.taxContact}` : ""}
+                </div>
+                <div style={{ fontSize: 11, color: C.textMid, marginTop: 4 }}>{missing} {missing === 1 ? "documento falta" : "documentos faltan"}</div>
+                <input type="date" value={deadline || ""} onChange={e => setSettings(s => ({ ...s, taxDeadline: e.target.value }))} style={{ ...inputStyle, marginTop: 10, padding: "6px 10px" }} />
               </div>
-              {[
-                { doc:"W-2 (VA Hospital)", status:"missing" },
-                { doc:"W-2 (Pago Militar)", status:"uploaded" },
-                { doc:"1099-INT (USAA Savings)", status:"uploaded" },
-                { doc:"Estado de Interés Hipotecario", status:"missing" },
-                { doc:"Recibos de Donaciones Caritativas", status:"missing" },
-                { doc:"Estado Anual TSP", status:"uploaded" },
-              ].map((d,i) => (
-                <div key={i} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                  <span style={{ fontSize: 18 }}>{d.status==="uploaded"?"✅":"📄"}</span>
-                  <div style={{ flex: 1 }}><div style={{ fontSize: 13, color: C.text }}>{d.doc}</div></div>
-                  <Badge label={d.status==="uploaded"?"listo":"falta"} color={d.status==="uploaded"?C.green:C.red} />
+              {data.taxDocs.map(d => (
+                <div key={d.id} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+                  <button onClick={() => setTaxDocs(ds => ds.map(x => x.id === d.id ? { ...x, done: !x.done } : x))} style={{ fontSize: 18, background: "none", border: "none", cursor: "pointer" }}>{d.done ? "✅" : "📄"}</button>
+                  <div style={{ flex: 1, fontSize: 13, color: C.text }} onClick={() => setDocEdit({ ...d })}>{d.doc}</div>
+                  <Badge label={d.done ? "listo" : "falta"} color={d.done ? C.green : C.red} />
                 </div>
               ))}
-              <button style={{
-                width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.taxes}66`,
-                background: C.redDim, color: C.red, fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 8,
-              }}>📎 SUBIR DOCUMENTO</button>
+              <div style={{ marginTop: 8 }}>
+                <AddButton color={C.red} onClick={() => setDocEdit({ id: uid(), doc: "", done: false, isNew: true })}>+ AGREGAR DOCUMENTO</AddButton>
+              </div>
+              <div style={{ fontSize: 11, color: C.textDim, textAlign: "center", marginTop: 10 }}>Toca el ícono para marcar como listo.</div>
             </div>
+          )}
+
+          {editing && (
+            <Modal title={editing.isNew ? "Nuevo movimiento" : "Editar movimiento"} onClose={close}>
+              <Field label="Tipo"><Chips options={TX_TYPES} value={editing.type} onChange={type => open({ ...editing, type })} /></Field>
+              <Field label="Descripción"><input style={inputStyle} placeholder="ej. Costco" value={editing.label} onChange={e => open({ ...editing, label: e.target.value })} /></Field>
+              <div style={{ display: "flex", gap: 10 }}>
+                <div style={{ flex: 1 }}><Field label="Monto ($)"><input inputMode="decimal" style={inputStyle} placeholder="0.00" value={editing.amount} onChange={e => open({ ...editing, amount: e.target.value })} /></Field></div>
+                <div style={{ flex: 1 }}><Field label="Fecha"><input type="date" style={inputStyle} value={editing.date} onChange={e => open({ ...editing, date: e.target.value })} /></Field></div>
+              </div>
+              <Field label="Categoría (opcional)"><input style={inputStyle} placeholder="ej. Fijo, Personal, Retiro" value={editing.cat} onChange={e => open({ ...editing, cat: e.target.value })} /></Field>
+              <PrimaryButton onClick={saveTx} from={C.gold} to={C.green}>GUARDAR</PrimaryButton>
+              {!editing.isNew && <DeleteButton onClick={() => { setTxns(ts => ts.filter(x => x.id !== editing.id)); close(); }} />}
+            </Modal>
+          )}
+
+          {docEdit && (
+            <Modal title={docEdit.isNew ? "Nuevo documento" : "Editar documento"} onClose={() => setDocEdit(null)}>
+              <Field label="Documento"><input style={inputStyle} placeholder="ej. 1099-DIV" value={docEdit.doc} onChange={e => setDocEdit({ ...docEdit, doc: e.target.value })} /></Field>
+              <PrimaryButton from={C.red} to={C.gold} onClick={() => {
+                if (!docEdit.doc.trim()) return;
+                setTaxDocs(ds => upsert(ds, { ...docEdit, doc: docEdit.doc.trim() }));
+                setDocEdit(null);
+              }}>GUARDAR</PrimaryButton>
+              {!docEdit.isNew && <DeleteButton onClick={() => { setTaxDocs(ds => ds.filter(x => x.id !== docEdit.id)); setDocEdit(null); }} />}
+            </Modal>
+          )}
+
+          {budgetEdit && (
+            <Modal title={`Límite mensual · ${budgetEdit.label}`} onClose={() => setBudgetEdit(null)}>
+              <Field label="Monto ($)"><input inputMode="decimal" style={inputStyle} value={budgetEdit.value} onChange={e => setBudgetEdit({ ...budgetEdit, value: e.target.value })} /></Field>
+              <PrimaryButton from={C.gold} to={C.green} onClick={() => {
+                const v = Math.abs(parseFloat(budgetEdit.value.replace(/[$,]/g, ""))) || 0;
+                setBudgets(b => ({ ...b, [budgetEdit.type]: v }));
+                setBudgetEdit(null);
+              }}>GUARDAR</PrimaryButton>
+            </Modal>
           )}
         </div>
       );
     }
 
     // ── TASKS ──────────────────────────────────────────────────────────────────
-    function TasksTab() {
-      const [tasks, setTasks] = useState(INIT_TASKS);
-      const [showModal, setShowModal] = useState(false);
-      const [form, setForm] = useState({ text: "", priority: "high", due: "", tag: "Work" });
-      const toggle = id => setTasks(ts => ts.map(t => t.id === id ? { ...t, done: !t.done } : t));
-      const high = tasks.filter(t => t.priority === "high" && !t.done);
-      const other = tasks.filter(t => t.priority !== "high" || t.done);
-
-      const addTask = () => {
-        if (!form.text) return;
-        setTasks(ts => [...ts, { ...form, id: Date.now(), done: false }]);
-        setShowModal(false);
-        setForm({ text: "", priority: "high", due: "", tag: "Work" });
-      };
-
-      const Item = ({ t }) => (
-        <div style={{
-          background: C.surface, borderRadius: 10, padding: "12px 14px",
-          display: "flex", alignItems: "center", gap: 12, opacity: t.done ? 0.5 : 1,
-        }}>
-          <button onClick={() => toggle(t.id)} style={{
-            width: 22, height: 22, borderRadius: 6, flexShrink: 0,
-            border: `2px solid ${t.done ? C.green : C.border}`,
+    function TaskItem({ t, onToggle, onOpen }) {
+      const tag = TASK_TAGS[t.tag] || TASK_TAGS.Work;
+      const overdue = !t.done && t.due && t.due < todayISO();
+      return (
+        <div style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, opacity: t.done ? 0.5 : 1 }}>
+          <button onClick={() => onToggle(t.id)} aria-label="Completar" style={{
+            width: 24, height: 24, borderRadius: 6, flexShrink: 0,
+            border: `2px solid ${t.done ? C.green : C.textDim}`,
             background: t.done ? C.green : "transparent", cursor: "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>{t.done && <IcoCheck />}</button>
-          <Dot level={t.priority} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{
-              fontSize: 13, fontWeight: 600, color: t.done ? C.textDim : C.text,
-              textDecoration: t.done ? "line-through" : "none",
-              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-            }}>{t.text}</div>
-            {t.due && <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>Vence: {t.due}</div>}
+          <Dot color={PRIORITIES[t.priority].color} />
+          <div style={{ flex: 1, minWidth: 0, cursor: "pointer" }} onClick={() => onOpen(t)}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: t.done ? C.textDim : C.text, textDecoration: t.done ? "line-through" : "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.text}</div>
+            {t.due && <div style={{ fontSize: 11, color: overdue ? C.red : C.textMid, marginTop: 2 }}>Vence: {fmtDue(t.due)}</div>}
           </div>
-          <Badge label={t.tag} color={t.tag==="Finance"?C.gold:t.tag==="Taxes"?C.red:C.accent} />
+          <Badge label={tag.label} color={tag.color} />
         </div>
       );
+    }
+
+    function TasksTab({ tasks, setTasks }) {
+      const [editing, open, close] = useEditor();
+      const toggle = id => setTasks(ts => ts.map(t => t.id === id ? { ...t, done: !t.done } : t));
+      const byDue = (a, b) => (a.due || "9999").localeCompare(b.due || "9999");
+      const high = tasks.filter(t => t.priority === "high" && !t.done).sort(byDue);
+      const other = tasks.filter(t => t.priority !== "high" && !t.done).sort(byDue);
+      const done = tasks.filter(t => t.done);
+
+      const save = () => {
+        if (!editing.text.trim()) return;
+        setTasks(ts => upsert(ts, { ...editing, text: editing.text.trim() }));
+        close();
+      };
 
       return (
-        <div style={{ padding: "0 16px 20px" }}>
-          <div style={{
-            background: `linear-gradient(135deg, ${C.red}22, ${C.surface})`,
-            border: `1px solid ${C.red}33`, borderRadius: 14, padding: "14px 16px", margin: "12px 0 16px",
-          }}>
+        <div style={{ padding: "0 16px 90px" }}>
+          <div style={{ background: `linear-gradient(135deg, ${C.red}22, ${C.surface})`, border: `1px solid ${C.red}33`, borderRadius: 14, padding: "14px 16px", margin: "12px 0 16px" }}>
             <div style={{ fontSize: 10, color: C.red, letterSpacing: "0.1em", marginBottom: 4 }}>FOCO DE HOY</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>
               {high.length} {high.length === 1 ? "tarea crítica pendiente" : "tareas críticas pendientes"}
@@ -677,68 +801,33 @@
           </div>
 
           {high.length > 0 && <>
-            <div style={{ fontSize: 11, color: C.red, letterSpacing: "0.08em", marginBottom: 8, fontWeight: 600 }}>ALTA PRIORIDAD</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-              {high.map(t => <Item key={t.id} t={t} />)}
-            </div>
+            <SectionLabel color={C.red}>ALTA PRIORIDAD</SectionLabel>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>{high.map(t => <TaskItem key={t.id} t={t} onToggle={toggle} onOpen={open} />)}</div>
           </>}
+          {other.length > 0 && <>
+            <SectionLabel>OTRAS TAREAS</SectionLabel>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>{other.map(t => <TaskItem key={t.id} t={t} onToggle={toggle} onOpen={open} />)}</div>
+          </>}
+          {high.length + other.length === 0 && <Empty>¡Todo listo! No tienes tareas pendientes.</Empty>}
 
-          <div style={{ fontSize: 11, color: C.textMid, letterSpacing: "0.08em", marginBottom: 8, fontWeight: 600 }}>OTRAS TAREAS</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-            {other.map(t => <Item key={t.id} t={t} />)}
-          </div>
+          <AddButton color={C.red} onClick={() => open({ id: uid(), text: "", priority: "high", due: todayISO(), tag: "Work", done: false, isNew: true })}>+ AGREGAR TAREA</AddButton>
 
-          <button onClick={() => setShowModal(true)} style={{
-            width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.red}66`,
-            background: C.redDim, color: C.red, fontWeight: 700, fontSize: 14, cursor: "pointer",
-          }}>+ AGREGAR TAREA</button>
+          {done.length > 0 && <div style={{ marginTop: 20 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <SectionLabel>COMPLETADAS ({done.length})</SectionLabel>
+              <button onClick={() => setTasks(ts => ts.filter(t => !t.done))} style={{ background: "none", border: "none", color: C.textMid, fontSize: 11, cursor: "pointer" }}>Borrar completadas</button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{done.map(t => <TaskItem key={t.id} t={t} onToggle={toggle} onOpen={open} />)}</div>
+          </div>}
 
-          {showModal && (
-            <Modal title="Nueva Tarea" onClose={() => setShowModal(false)}>
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Tarea</label>
-                <input placeholder="ej. Llamar a contador" value={form.text}
-                  onChange={e => setForm(p => ({ ...p, text: e.target.value }))}
-                  style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", color: C.text, fontSize: 14, outline: "none" }}
-                />
-              </div>
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Fecha límite</label>
-                <input type="date" value={form.due} onChange={e => setForm(p => ({ ...p, due: e.target.value }))}
-                  style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", color: C.text, fontSize: 14, outline: "none", colorScheme: "dark" }}
-                />
-              </div>
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Prioridad</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  {["high","medium","low"].map(p => (
-                    <button key={p} onClick={() => setForm(f => ({ ...f, priority: p }))} style={{
-                      flex: 1, padding: "8px 0", borderRadius: 10, border: "none", cursor: "pointer",
-                      background: form.priority === p ? (p==="high"?C.red:p==="medium"?C.gold:C.textDim) + "33" : C.bg,
-                      color: form.priority === p ? (p==="high"?C.red:p==="medium"?C.gold:C.textMid) : C.textMid,
-                      fontWeight: 600, fontSize: 12, textTransform: "capitalize",
-                    }}>{p==="high"?"Alta":p==="medium"?"Media":"Baja"}</button>
-                  ))}
-                </div>
-              </div>
-              <div style={{ marginBottom: 18 }}>
-                <label style={{ fontSize: 11, color: C.textMid, display: "block", marginBottom: 6 }}>Categoría</label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {["Work","Finance","Taxes","Health"].map(tag => (
-                    <button key={tag} onClick={() => setForm(f => ({ ...f, tag }))} style={{
-                      padding: "6px 14px", borderRadius: 20, border: `1px solid ${C.border}`,
-                      background: form.tag === tag ? C.accent + "22" : "transparent",
-                      color: form.tag === tag ? C.accent : C.textMid,
-                      fontSize: 12, fontWeight: 600, cursor: "pointer",
-                    }}>{tag}</button>
-                  ))}
-                </div>
-              </div>
-              <button onClick={addTask} style={{
-                width: "100%", padding: 14, borderRadius: 12, border: "none",
-                background: `linear-gradient(90deg, ${C.red}, ${C.gold})`,
-                color: C.bg, fontWeight: 800, fontSize: 14, cursor: "pointer",
-              }}>GUARDAR TAREA</button>
+          {editing && (
+            <Modal title={editing.isNew ? "Nueva tarea" : "Editar tarea"} onClose={close}>
+              <Field label="Tarea"><input style={inputStyle} placeholder="ej. Llamar al contador" value={editing.text} onChange={e => open({ ...editing, text: e.target.value })} /></Field>
+              <Field label="Fecha límite"><input type="date" style={inputStyle} value={editing.due} onChange={e => open({ ...editing, due: e.target.value })} /></Field>
+              <Field label="Prioridad"><Chips options={PRIORITIES} value={editing.priority} onChange={priority => open({ ...editing, priority })} /></Field>
+              <Field label="Categoría"><Chips options={TASK_TAGS} value={editing.tag} onChange={tag => open({ ...editing, tag })} /></Field>
+              <PrimaryButton onClick={save} from={C.red} to={C.gold}>GUARDAR TAREA</PrimaryButton>
+              {!editing.isNew && <DeleteButton onClick={() => { setTasks(ts => ts.filter(x => x.id !== editing.id)); close(); }} />}
             </Modal>
           )}
         </div>
@@ -746,47 +835,53 @@
     }
 
     // ── DASHBOARD ──────────────────────────────────────────────────────────────
-    function Dashboard({ setTab }) {
+    function Dashboard({ data, setTab, onToggleTask }) {
       const now = new Date();
-      const days = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
-      const months = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-      const dateStr = `${days[now.getDay()].toUpperCase()} · ${now.getDate()} DE ${months[now.getMonth()].toUpperCase()} DE ${now.getFullYear()}`;
+      const t = todayISO();
+      const dateStr = `${DAYS_LONG[now.getDay()].toUpperCase()} · ${now.getDate()} DE ${MONTHS[now.getMonth()].toUpperCase()} DE ${now.getFullYear()}`;
       const hr = now.getHours();
-      const greeting = hr < 12 ? "Buenos días" : hr < 18 ? "Buenas tardes" : "Buenas noches";
-      const done = INIT_TASKS.filter(t=>t.done).length;
+      const greeting = hr < 12 ? "Buenos días" : hr < 19 ? "Buenas tardes" : "Buenas noches";
+      const nowTime = `${pad(hr)}:${pad(now.getMinutes())}`;
+      const todayEvents = data.events.filter(e => e.date === t);
+      const next = data.events
+        .filter(e => e.date > t || (e.date === t && e.time >= nowTime))
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+      const pending = data.tasks.filter(x => !x.done);
+      const urgent = pending.filter(x => x.priority === "high" || (x.due && x.due <= t)).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999")).slice(0, 4);
+      const m = monthSummary(data.txns, t.slice(0, 7));
+      const missing = data.taxDocs.filter(d => !d.done).length;
+      const deadline = data.settings.taxDeadline;
+      const daysLeft = deadline ? daysBetween(t, deadline) : null;
+      const showTaxAlert = missing > 0 && daysLeft !== null && daysLeft <= 30;
+      const fmtK = n => Math.abs(n) >= 1000 ? `${n < 0 ? "-" : ""}$${(Math.abs(n) / 1000).toFixed(1)}k` : `${n < 0 ? "-" : ""}${money(n)}`;
 
       return (
-        <div style={{ padding: "0 16px 20px" }}>
+        <div style={{ padding: "0 16px 90px" }}>
           <div style={{ padding: "16px 0 20px" }}>
             <div style={{ fontSize: 11, color: C.textMid, letterSpacing: "0.06em", marginBottom: 6 }}>{dateStr}</div>
             <div style={{ fontSize: 26, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif", lineHeight: 1.2 }}>
-              {greeting},<br/><span style={{ color: C.accent }}>Doctor.</span>
+              {greeting},<br /><span style={{ color: C.accent }}>{data.settings.name || "Doctor"}.</span>
             </div>
           </div>
 
-          {/* Alert */}
-          <div style={{
-            background: C.redDim, border: `1px solid ${C.red}44`, borderRadius: 12,
-            padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "center",
-          }}>
-            <span style={{ fontSize: 16 }}>⚠️</span>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: C.red }}>Documentos fiscales vencen en 4 días</div>
-              <div style={{ fontSize: 11, color: C.textMid }}>2 docs aún faltan para Mark</div>
+          {showTaxAlert && (
+            <div style={{ background: C.redDim, border: `1px solid ${C.red}44`, borderRadius: 12, padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "center" }}>
+              <span style={{ fontSize: 16 }}>⚠️</span>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: C.red }}>
+                  {daysLeft < 0 ? "Documentos fiscales vencidos" : daysLeft === 0 ? "Documentos fiscales vencen hoy" : `Documentos fiscales vencen en ${daysLeft} ${daysLeft === 1 ? "día" : "días"}`}
+                </div>
+                <div style={{ fontSize: 11, color: C.textMid }}>{missing} {missing === 1 ? "documento falta" : "documentos faltan"}{data.settings.taxContact ? ` para ${data.settings.taxContact}` : ""}</div>
+              </div>
+              <button onClick={() => setTab("finance")} style={{ marginLeft: "auto", padding: "4px 10px", borderRadius: 20, border: `1px solid ${C.red}44`, background: "transparent", color: C.red, fontSize: 10, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>VER →</button>
             </div>
-            <button onClick={() => setTab("finance")} style={{
-              marginLeft: "auto", padding: "4px 10px", borderRadius: 20,
-              border: `1px solid ${C.red}44`, background: "transparent",
-              color: C.red, fontSize: 10, fontWeight: 700, cursor: "pointer", flexShrink: 0,
-            }}>VER →</button>
-          </div>
+          )}
 
-          {/* Stats */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 16 }}>
             {[
-              { label:"Eventos", val:INIT_EVENTS.length, color:C.accent, icon:"📅", tab:"events" },
-              { label:"Tareas", val:`${done}/${INIT_TASKS.length}`, color:C.red, icon:"✓", tab:"tasks" },
-              { label:"Neto", val:"$7.3k", color:C.gold, icon:"💰", tab:"finance" },
+              { label: "Eventos hoy", val: todayEvents.length, color: C.accent, icon: "📅", tab: "events" },
+              { label: "Pendientes", val: pending.length, color: C.red, icon: "✓", tab: "tasks" },
+              { label: "Neto del mes", val: fmtK(m.net), color: C.gold, icon: "💰", tab: "finance" },
             ].map(s => (
               <div key={s.label} onClick={() => setTab(s.tab)} style={{ background: C.surface, borderRadius: 12, padding: "12px 10px", textAlign: "center", cursor: "pointer" }}>
                 <div style={{ fontSize: 18, marginBottom: 4 }}>{s.icon}</div>
@@ -796,34 +891,31 @@
             ))}
           </div>
 
-          {/* Next event */}
-          <div style={{ background: C.surface, borderRadius: 14, padding: "14px 16px", marginBottom: 14, borderLeft: `3px solid ${C.work}` }}>
+          <div onClick={() => setTab("events")} style={{ background: C.surface, borderRadius: 14, padding: "14px 16px", marginBottom: 14, borderLeft: `3px solid ${next ? (EVENT_CATS[next.cat] || EVENT_CATS.work).color : C.border}`, cursor: "pointer" }}>
             <div style={{ fontSize: 10, color: C.textMid, letterSpacing: "0.08em", marginBottom: 6 }}>PRÓXIMO EVENTO</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>Cardiology Rounds</div>
-            <div style={{ fontSize: 12, color: C.work, marginTop: 3 }}>9:30 AM · 90 min</div>
+            {next ? <>
+              <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>{next.title}</div>
+              <div style={{ fontSize: 12, color: (EVENT_CATS[next.cat] || EVENT_CATS.work).color, marginTop: 3 }}>
+                {next.date === t ? "Hoy" : fmtDue(next.date)} · {fmt12(next.time)}{next.dur ? ` · ${next.dur}` : ""}
+              </div>
+            </> : <div style={{ fontSize: 13, color: C.textDim }}>Nada programado.</div>}
           </div>
 
-          {/* AI insight */}
           <div style={{ background: C.greenDim, border: `1px solid ${C.green}44`, borderRadius: 14, padding: "14px 16px", marginBottom: 14 }}>
-            <div style={{ fontSize: 10, color: C.green, letterSpacing: "0.08em", marginBottom: 6 }}>💡 INSIGHT DE IA</div>
-            <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>
-              Tus contribuciones al TSP están 18% por debajo del máximo. Aumentar $300/mes podría ahorrar ~$1,200 en impuestos al año.
-            </div>
-            <button onClick={() => setTab("assistant")} style={{
-              marginTop: 10, padding: "6px 14px", borderRadius: 20,
-              border: `1px solid ${C.green}44`, background: "transparent",
-              color: C.green, fontSize: 11, fontWeight: 600, cursor: "pointer",
-            }}>Preguntar al Asistente →</button>
+            <div style={{ fontSize: 10, color: C.green, letterSpacing: "0.08em", marginBottom: 6 }}>💡 ASISTENTE IA</div>
+            <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>Pídele que priorice tu semana, revise tus finanzas o te diga qué falta para impuestos. Usa los datos de esta app.</div>
+            <button onClick={() => setTab("assistant")} style={{ marginTop: 10, padding: "6px 14px", borderRadius: 20, border: `1px solid ${C.green}44`, background: "transparent", color: C.green, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Preguntar al asistente →</button>
           </div>
 
-          {/* Top tasks */}
           <div style={{ background: C.surface, borderRadius: 14, padding: "14px 16px" }}>
-            <div style={{ fontSize: 10, color: C.textMid, letterSpacing: "0.08em", marginBottom: 12 }}>TAREAS PRIORITARIAS DE HOY</div>
-            {INIT_TASKS.filter(t => t.priority==="high" && !t.done).slice(0,3).map(t => (
-              <div key={t.id} style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10 }}>
-                <Dot level={t.priority} />
-                <span style={{ fontSize: 13, color: C.text, flex: 1 }}>{t.text}</span>
-                <span style={{ fontSize: 11, color: C.textMid, flexShrink: 0 }}>{t.due}</span>
+            <div style={{ fontSize: 10, color: C.textMid, letterSpacing: "0.08em", marginBottom: 12 }}>TAREAS PRIORITARIAS</div>
+            {urgent.length === 0 && <div style={{ fontSize: 13, color: C.textDim }}>Nada urgente. 🎉</div>}
+            {urgent.map(x => (
+              <div key={x.id} style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10 }}>
+                <button onClick={() => onToggleTask(x.id)} aria-label="Completar" style={{ width: 18, height: 18, borderRadius: 5, border: `2px solid ${C.textDim}`, background: "transparent", cursor: "pointer", flexShrink: 0 }} />
+                <Dot color={PRIORITIES[x.priority].color} />
+                <span style={{ fontSize: 13, color: C.text, flex: 1 }}>{x.text}</span>
+                <span style={{ fontSize: 11, color: x.due && x.due < t ? C.red : C.textMid, flexShrink: 0 }}>{fmtDue(x.due)}</span>
               </div>
             ))}
           </div>
@@ -831,106 +923,161 @@
       );
     }
 
+    // ── SETTINGS ───────────────────────────────────────────────────────────────
+    function SettingsModal({ data, setSettings, replaceAll, onClose }) {
+      const [s, setS] = useState(data.settings);
+      const fileRef = useRef(null);
+
+      const exportData = () => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `enaft-respaldo-${todayISO()}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+      const importData = e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        file.text().then(txt => {
+          try {
+            const parsed = JSON.parse(txt);
+            if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.events)) throw new Error();
+            if (confirm("¿Reemplazar todos tus datos con este respaldo?")) { replaceAll(parsed); onClose(); }
+          } catch { alert("Ese archivo no es un respaldo válido de ENAFT."); }
+        });
+      };
+
+      return (
+        <Modal title="Ajustes" onClose={onClose}>
+          <Field label="Cómo te saluda la app"><input style={inputStyle} value={s.name} onChange={e => setS({ ...s, name: e.target.value })} /></Field>
+          <Field label="Iniciales"><input style={inputStyle} maxLength={3} value={s.initials} onChange={e => setS({ ...s, initials: e.target.value.toUpperCase() })} /></Field>
+          <Field label="Contador / a quién enviar docs fiscales"><input style={inputStyle} value={s.taxContact} onChange={e => setS({ ...s, taxContact: e.target.value })} /></Field>
+          <Field label="Código de acceso del asistente (si lo configuraste en Vercel)"><input type="password" style={inputStyle} value={s.accessCode} onChange={e => setS({ ...s, accessCode: e.target.value })} /></Field>
+          <PrimaryButton from={C.accent} to={C.green} onClick={() => { setSettings(s); onClose(); }}>GUARDAR</PrimaryButton>
+
+          <div style={{ borderTop: `1px solid ${C.border}`, margin: "20px 0 14px" }} />
+          <SectionLabel>TUS DATOS</SectionLabel>
+          <div style={{ fontSize: 12, color: C.textMid, marginBottom: 12, lineHeight: 1.5 }}>Se guardan solo en este dispositivo. Descarga un respaldo de vez en cuando por si cambias de teléfono o borras Safari.</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={exportData} style={secBtn}>Descargar respaldo</button>
+            <button onClick={() => fileRef.current?.click()} style={secBtn}>Restaurar</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" style={{ display: "none" }} onChange={importData} />
+          </div>
+          <button onClick={() => {
+            if (confirm("¿Borrar TODOS los datos y empezar en blanco? Esto no se puede deshacer.")) {
+              replaceAll({ events: [], tasks: [], contacts: [], txns: [], taxDocs: [], chat: [], settings: { ...data.settings, taxDeadline: "" } });
+              onClose();
+            }
+          }} style={{ ...secBtn, width: "100%", marginTop: 8, color: C.red, borderColor: C.red + "44" }}>Empezar en blanco (borrar datos de ejemplo)</button>
+        </Modal>
+      );
+    }
+    const secBtn = { flex: 1, padding: 12, borderRadius: 12, border: `1px solid ${C.border}`, background: C.bg, color: C.text, fontSize: 13, fontWeight: 600, cursor: "pointer" };
+
     // ── ROOT APP ───────────────────────────────────────────────────────────────
     const TAB_META = {
-      events:    { label:"Eventos",  Icon: IcoCalendar, color: C.accent },
-      network:   { label:"Network",  Icon: IcoNetwork,  color: C.purple },
-      home:      { label:"",         Icon: null,        color: C.accent },
-      assistant: { label:"IA",       Icon: IcoAI,       color: C.green  },
-      finance:   { label:"Finanzas", Icon: IcoFinance,  color: C.gold   },
+      events:    { label: "Eventos",  Icon: IcoCalendar, color: C.accent },
+      network:   { label: "Network",  Icon: IcoNetwork,  color: C.purple },
+      home:      { label: "",         Icon: null,        color: C.accent },
+      assistant: { label: "IA",       Icon: IcoAI,       color: C.green  },
+      finance:   { label: "Finanzas", Icon: IcoFinance,  color: C.gold   },
     };
+    const TITLES = { events: "Eventos", network: "Network", assistant: "Asistente", finance: "Finanzas", tasks: "Tareas" };
 
     function App() {
+      const [data, setData] = useState(loadData);
       const [tab, setTab] = useState("home");
-      const now = new Date();
-      const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}`;
+      const [showSettings, setShowSettings] = useState(false);
+      const [, tick] = useState(0);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch {}
+      }, [data]);
+      // Refresh "today" when the app comes back to the foreground or a minute passes.
+      useEffect(() => {
+        const bump = () => tick(n => n + 1);
+        const id = setInterval(bump, 60000);
+        document.addEventListener("visibilitychange", bump);
+        return () => { clearInterval(id); document.removeEventListener("visibilitychange", bump); };
+      }, []);
+
+      const setter = key => fn => setData(d => ({ ...d, [key]: typeof fn === "function" ? fn(d[key]) : fn }));
+      const S = useMemo(() => ({
+        events: setter("events"), tasks: setter("tasks"), contacts: setter("contacts"),
+        txns: setter("txns"), budgets: setter("budgets"), taxDocs: setter("taxDocs"),
+        settings: setter("settings"), chat: setter("chat"),
+      }), []);
+      const toggleTask = id => S.tasks(ts => ts.map(t => t.id === id ? { ...t, done: !t.done } : t));
+      const pendingCount = data.tasks.filter(t => !t.done).length;
 
       return (
         <div style={{
-          maxWidth: 430, margin: "0 auto", height: "100vh",
-          background: C.bg, display: "flex", flexDirection: "column",
-          position: "relative", overflow: "hidden",
+          maxWidth: 430, margin: "0 auto", height: "100dvh",
+          background: C.bg, display: "flex", flexDirection: "column", position: "relative", overflow: "hidden",
+          paddingTop: "env(safe-area-inset-top)",
         }}>
-          {/* Status bar */}
-          <div style={{ height: 44, background: C.bg, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", flexShrink: 0 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: C.text, fontFamily: "'Syne',sans-serif" }}>{timeStr}</span>
-            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <svg width="16" height="12" viewBox="0 0 16 12" fill={C.text}><rect x="0" y="4" width="3" height="8" rx="1"/><rect x="4" y="2" width="3" height="10" rx="1"/><rect x="8" y="0" width="3" height="12" rx="1"/><rect x="12" y="0" width="3" height="12" rx="1" opacity="0.4"/></svg>
-              <svg width="16" height="12" viewBox="0 0 24 16" fill={C.text}><path d="M12 3C8.5 3 5.3 4.3 3 6.5L1 4.5C3.8 1.7 7.7 0 12 0s8.2 1.7 11 4.5L21 6.5C18.7 4.3 15.5 3 12 3z"/><path d="M12 7c-2.2 0-4.2.9-5.7 2.3L4.6 7.6C6.5 5.9 9.1 5 12 5s5.5.9 7.4 2.6L17.7 9.3C16.2 7.9 14.2 7 12 7z"/><circle cx="12" cy="14" r="2"/></svg>
-              <div style={{ width: 22, height: 11, borderRadius: 3, border: `1.5px solid ${C.textMid}`, padding: 1.5, display: "flex" }}>
-                <div style={{ flex: 0.85, background: C.green, borderRadius: 1.5 }} />
-              </div>
-            </div>
-          </div>
-
-          {/* Header */}
-          <div style={{ padding: "8px 20px 12px", flexShrink: 0, borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
+          <div style={{ padding: "10px 20px 12px", flexShrink: 0, borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div onClick={() => setTab("home")} style={{ cursor: "pointer" }}>
               <span style={{
                 fontSize: 22, fontWeight: 800, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em",
-                background: `linear-gradient(90deg, ${C.accent}, ${C.green})`,
-                WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+                background: `linear-gradient(90deg, ${C.accent}, ${C.green})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
               }}>ENAFT</span>
-              {tab !== "home" && <span style={{ fontSize: 13, color: C.textMid, marginLeft: 10, textTransform: "capitalize" }}>{TAB_META[tab]?.label || tab}</span>}
+              {tab !== "home" && <span style={{ fontSize: 13, color: C.textMid, marginLeft: 10 }}>{TITLES[tab]}</span>}
             </div>
-            <div style={{
-              width: 34, height: 34, borderRadius: "50%",
-              background: `linear-gradient(135deg, ${C.accent}44, ${C.purple}44)`,
-              border: `2px solid ${C.accent}44`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: 12, fontWeight: 800, color: C.accent,
-            }}>MD</div>
+            <button onClick={() => setShowSettings(true)} aria-label="Ajustes" style={{
+              width: 36, height: 36, borderRadius: "50%", cursor: "pointer",
+              background: `linear-gradient(135deg, ${C.accent}44, ${C.purple}44)`, border: `2px solid ${C.accent}44`,
+              display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, color: C.accent,
+            }}>{data.settings.initials || "MD"}</button>
           </div>
 
-          {/* Content */}
-          <div className="fade-in" key={tab} style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
-            {tab === "home"      && <Dashboard setTab={setTab} />}
-            {tab === "events"    && <EventsTab />}
-            {tab === "network"   && <NetworkTab />}
-            {tab === "assistant" && <AssistantTab />}
-            {tab === "finance"   && <FinanceTab />}
-            {tab === "tasks"     && <TasksTab />}
+          <div className="fade-in" key={tab} style={{ flex: 1, overflowY: tab === "assistant" ? "hidden" : "auto", display: "flex", flexDirection: "column", minHeight: 0 }}>
+            {tab === "home"      && <Dashboard data={data} setTab={setTab} onToggleTask={toggleTask} />}
+            {tab === "events"    && <EventsTab events={data.events} setEvents={S.events} />}
+            {tab === "network"   && <NetworkTab contacts={data.contacts} setContacts={S.contacts} />}
+            {tab === "assistant" && <AssistantTab data={data} chat={data.chat} setChat={S.chat} />}
+            {tab === "finance"   && <FinanceTab data={data} setTxns={S.txns} setBudgets={S.budgets} setTaxDocs={S.taxDocs} setSettings={S.settings} />}
+            {tab === "tasks"     && <TasksTab tasks={data.tasks} setTasks={S.tasks} />}
           </div>
 
-          {/* Bottom nav */}
-          <div style={{ height: 74, background: C.surface, borderTop: `1px solid ${C.border}`, display: "flex", alignItems: "center", flexShrink: 0, padding: "0 4px 8px" }}>
+          <div style={{ background: C.surface, borderTop: `1px solid ${C.border}`, display: "flex", alignItems: "center", flexShrink: 0, padding: "6px 4px calc(6px + env(safe-area-inset-bottom))" }}>
             {Object.entries(TAB_META).map(([id, meta]) => {
               if (id === "home") return (
-                <button key="home" onClick={() => setTab("home")} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "center", background: "none", border: "none", cursor: "pointer" }}>
+                <button key="home" onClick={() => setTab("home")} aria-label="Inicio" style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "center", background: "none", border: "none", cursor: "pointer" }}>
                   <div style={{
-                    width: 50, height: 50, borderRadius: "50%",
-                    background: `linear-gradient(135deg, ${C.accent}, ${C.green})`,
+                    width: 50, height: 50, borderRadius: "50%", background: `linear-gradient(135deg, ${C.accent}, ${C.green})`,
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    boxShadow: tab === "home" ? `0 0 24px ${C.accent}66` : "none",
-                    transform: tab === "home" ? "scale(1.1)" : "scale(1)",
-                    transition: "all 0.2s",
+                    boxShadow: tab === "home" ? `0 0 24px ${C.accent}66` : "none", transform: tab === "home" ? "scale(1.1)" : "scale(1)", transition: "all 0.2s",
                   }}><IcoHome /></div>
                 </button>
               );
               const active = tab === id;
               return (
                 <button key={id} onClick={() => setTab(id)} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", padding: "8px 0" }}>
-                  <meta.Icon on={active} />
+                  <meta.Icon c={active ? meta.color : C.textDim} />
                   <span style={{ fontSize: 10, fontWeight: 600, color: active ? meta.color : C.textDim, letterSpacing: "0.04em" }}>{meta.label}</span>
-                  {active && <div style={{ width: 4, height: 4, borderRadius: "50%", background: meta.color }} />}
                 </button>
               );
             })}
           </div>
 
-          {/* Tasks FAB */}
-          <button onClick={() => setTab("tasks")} style={{
-            position: "absolute", bottom: 82, right: 16,
-            background: tab === "tasks" ? C.red : C.surface,
-            border: `1px solid ${tab === "tasks" ? C.red : C.border}`,
-            borderRadius: 20, padding: "7px 14px",
-            display: "flex", alignItems: "center", gap: 6, cursor: "pointer",
-            boxShadow: `0 4px 16px rgba(0,0,0,0.5)`,
-            transition: "all 0.2s",
-          }}>
-            <IcoTasks on={tab==="tasks"} />
-            <span style={{ fontSize: 11, fontWeight: 700, color: tab==="tasks" ? C.bg : C.red, letterSpacing: "0.06em" }}>TAREAS</span>
-          </button>
+          {tab !== "assistant" && (
+            <button onClick={() => setTab("tasks")} style={{
+              position: "absolute", bottom: "calc(84px + env(safe-area-inset-bottom))", right: 16,
+              background: tab === "tasks" ? C.red : C.surface, border: `1px solid ${tab === "tasks" ? C.red : C.border}`,
+              borderRadius: 20, padding: "7px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer",
+              boxShadow: "0 4px 16px rgba(0,0,0,0.5)", transition: "all 0.2s",
+            }}>
+              <IcoTasks c={tab === "tasks" ? C.bg : C.red} size={18} />
+              <span style={{ fontSize: 11, fontWeight: 700, color: tab === "tasks" ? C.bg : C.red, letterSpacing: "0.06em" }}>TAREAS{pendingCount ? ` · ${pendingCount}` : ""}</span>
+            </button>
+          )}
+
+          {showSettings && (
+            <SettingsModal data={data} setSettings={S.settings} onClose={() => setShowSettings(false)}
+              replaceAll={next => setData(d => ({ ...d, ...next }))} />
+          )}
         </div>
       );
     }

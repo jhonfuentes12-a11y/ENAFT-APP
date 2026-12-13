@@ -1,47 +1,40 @@
-# ENAFT – Guía de Instalación en iPhone / iPad
+# ENAFT – Asistente ejecutivo (PWA para iPhone / iPad)
 
-## Paso 1 — Crear cuenta en GitHub (gratis)
-1. Ve a **github.com** y crea una cuenta (si no tienes)
-2. Haz clic en **"New repository"**
-3. Nómbralo: `enaft-app`
-4. Márcalo como **Public**
-5. Haz clic en **"Create repository"**
+**E**ventos · **N**etwork · **A**sistente IA · **F**inanzas · **T**areas
 
-## Paso 2 — Subir los archivos
-1. En tu repositorio, haz clic en **"uploading an existing file"**
-2. Arrastra estos 3 archivos:
-   - `index.html`
-   - `manifest.json`
-   - `vercel.json`
-3. Haz clic en **"Commit changes"**
+## Qué hace
+- **Inicio:** resumen del día con tus eventos de hoy, tareas urgentes, el neto del mes y un aviso cuando se acerca la fecha límite de los documentos fiscales.
+- **Eventos:** calendario por semana. Agrega, edita y borra eventos.
+- **Network:** contactos con búsqueda y filtros. Toca 📞 o ✉️ para llamar o escribir.
+- **Asistente IA:** chat con Claude, que conoce tu agenda, tareas y finanzas de la app.
+- **Finanzas:** ingresos, gastos, ahorros y donaciones por mes, presupuestos con límite editable y una lista de documentos fiscales.
+- **Tareas:** prioridades, fechas límite y tareas vencidas marcadas en rojo.
+- **Ajustes** (toca tus iniciales arriba a la derecha): tu nombre, tus iniciales, el código de acceso, y respaldar o restaurar tus datos.
 
-## Paso 3 — Publicar en Vercel (gratis)
-1. Ve a **vercel.com**
-2. Haz clic en **"Sign up with GitHub"**
-3. Haz clic en **"Add New Project"**
-4. Selecciona tu repositorio `enaft-app`
-5. Haz clic en **"Deploy"**
-6. En ~1 minuto tendrás una URL tipo: `https://enaft-app.vercel.app`
+Tus datos se guardan **en el dispositivo** y siguen ahí al cerrar la app. La app funciona **sin internet**, salvo el Asistente IA.
 
-## Paso 4 — Instalar en tu iPhone/iPad
-1. Abre **Safari** en tu iPhone o iPad
-2. Ve a tu URL de Vercel
-3. Toca el ícono de **compartir** (cuadrado con flecha hacia arriba)
-4. Desplázate y toca **"Agregar a pantalla de inicio"**
-5. Ponle nombre **"ENAFT"** y toca **"Agregar"**
+## Publicar en Vercel
+1. Ve a **vercel.com** → **Add New Project** → elige el repositorio `enaft-app` → **Deploy**.
+2. Para que funcione el **Asistente IA**, en Vercel abre **Settings → Environment Variables** y agrega:
+   - `ANTHROPIC_API_KEY` = tu clave de API de Claude (créala en **console.anthropic.com → API Keys**).
+   - *(Recomendado)* `ENAFT_ACCESS_CODE` = un código que tú inventes. Así nadie más puede usar tu clave aunque tenga tu URL. Escribe el mismo código en **Ajustes** dentro de la app.
+3. Vuelve a desplegar (**Deployments → ⋯ → Redeploy**) para que tome las variables.
 
-¡Listo! Aparecerá como app con ícono propio en tu pantalla de inicio.
+> Tu clave **nunca** va en el navegador: la usa solo el servidor (`api/chat.js`).
 
-## Notas importantes
-- La app funciona completamente offline (excepto el Asistente IA que requiere internet)
-- El Asistente IA usa la API de Claude de Anthropic
-- No requiere App Store ni Apple Developer Account
-- Se actualiza automáticamente cuando hagas cambios en Vercel
+## Instalar en el iPhone / iPad
+1. Abre tu URL de Vercel en **Safari**.
+2. Toca **Compartir** → **Agregar a pantalla de inicio** → **Agregar**.
 
-## Archivos del proyecto
+## Archivos
 ```
-enaft-app/
-├── index.html      ← La app completa
-├── manifest.json   ← Configuración PWA (ícono, nombre, colores)
-└── vercel.json     ← Configuración de rutas para Vercel
+index.html            ← la app completa (React)
+api/chat.js           ← función de servidor que habla con Claude
+sw.js                 ← modo sin conexión
+manifest.json         ← configuración de la PWA
+icon-*.png, apple-touch-icon.png
+package.json          ← dependencia del SDK de Anthropic (Vercel la instala sola)
+vercel.json           ← rutas
 ```
+
+Si cambias `index.html`, sube el número de `VERSION` en `sw.js` para que los teléfonos descarguen la versión nueva.
