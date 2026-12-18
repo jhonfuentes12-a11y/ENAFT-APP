@@ -85,6 +85,23 @@
       { id: 5, name: "Maria & Kids", role: "Familia", cat: "family", initials: "MF", color: C.personal },
       { id: 6, name: "Dr. Ray Okafor", role: "Colega de residencia", cat: "medical", initials: "RO", color: C.health },
     ];
+    const TRANSACTIONS = [
+      { id: 1, label: "BAH Allowance", amount: 2800, type: "income", cat: "Military", date: "May 1" },
+      { id: 2, label: "VA Hospital Paycheck", amount: 9400, type: "income", cat: "Medical", date: "May 1" },
+      { id: 3, label: "Mortgage", amount: -2100, type: "expense", cat: "Fixed", date: "May 1" },
+      { id: 4, label: "TSP Contribution", amount: -1500, type: "saving", cat: "Retirement", date: "May 1" },
+      { id: 5, label: "Groceries – Costco", amount: -312, type: "expense", cat: "Personal", date: "May 3" },
+      { id: 6, label: "Donation – St. Jude's", amount: -500, type: "giving", cat: "Giving", date: "May 5" },
+      { id: 7, label: "AMEX Cashback", amount: 187, type: "income", cat: "Cashback", date: "May 7" },
+      { id: 8, label: "Utilities", amount: -280, type: "expense", cat: "Fixed", date: "May 8" },
+    ];
+    const BUDGET_BARS = [
+      { label: "Fixed Expenses", used: 2380, total: 2800, color: C.red },
+      { label: "Savings / TSP", used: 1500, total: 2000, color: C.green },
+      { label: "Personal", used: 312, total: 600, color: C.purple },
+      { label: "Giving", used: 500, total: 600, color: C.gold },
+      { label: "Taxes (Est.)", used: 1800, total: 2500, color: C.taxes },
+    ];
     const AI_INIT = [
       { role: "assistant", text: "Buenos días, Doctor. Tienes 6 eventos y 3 tareas de alta prioridad hoy. Los documentos fiscales vencen en 4 días — ya lo marqué. ¿Cómo puedo ayudarte a optimizar tu día?" }
     ];
@@ -163,8 +180,7 @@
           <div style={{
             width: "100%", maxWidth: 420, margin: "0 auto",
             background: C.surface, borderRadius: "20px 20px 0 0",
-            padding: "24px 20px calc(36px + env(safe-area-inset-bottom))", animation: "slideUp 0.3s ease",
-            maxHeight: "92vh", overflowY: "auto", WebkitOverflowScrolling: "touch",
+            padding: "24px 20px 36px", animation: "slideUp 0.3s ease",
           }} onClick={e => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
               <span style={{ fontSize: 16, fontWeight: 700, color: C.text, fontFamily: "'Syne',sans-serif" }}>{title}</span>
@@ -479,438 +495,18 @@
       );
     }
 
-    // ── FINANCE: datos reales guardados en el iPhone ─────────────────────────────
-    const LS = {
-      tx: "enaft.tx.v1", budgets: "enaft.budgets.v1", settings: "enaft.settings.v1",
-      merchants: "enaft.merchants.v1", imported: "enaft.imported.v1",
-    };
-    const loadLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
-    const saveLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-
-    const CATS = [
-      { id: "comida",        label: "Comida",        icon: "🍔", color: "#FF8A3D" },
-      { id: "super",         label: "Supermercado",  icon: "🛒", color: "#00E5A0" },
-      { id: "transporte",    label: "Transporte",    icon: "🚗", color: "#00C8FF" },
-      { id: "hogar",         label: "Hogar",         icon: "🏠", color: "#9B6DFF" },
-      { id: "servicios",     label: "Servicios",     icon: "💡", color: "#FFD24D" },
-      { id: "salud",         label: "Salud",         icon: "💊", color: "#FF4D6A" },
-      { id: "compras",       label: "Compras",       icon: "🛍️", color: "#FF6FD8" },
-      { id: "ocio",          label: "Ocio",          icon: "🎬", color: "#7C8CFF" },
-      { id: "suscripciones", label: "Suscripciones", icon: "🔁", color: "#4DD0E1" },
-      { id: "educacion",     label: "Educación",     icon: "📚", color: "#B0E57C" },
-      { id: "donaciones",    label: "Donaciones",    icon: "🤲", color: "#FFB547" },
-      { id: "otros",         label: "Otros",         icon: "📦", color: "#8A94A6" },
-    ];
-    const INCOME_CATS = [
-      { id: "salario",   label: "Salario",       icon: "💼", color: "#00E5A0" },
-      { id: "extra",     label: "Ingreso extra", icon: "💵", color: "#4DD0E1" },
-      { id: "reembolso", label: "Reembolso",     icon: "↩️", color: "#B0E57C" },
-    ];
-    const ALL_CATS = [...CATS, ...INCOME_CATS];
-    const catOf = id => ALL_CATS.find(c => c.id === id) || CATS[CATS.length - 1];
-    const METHODS = ["Apple Pay", "Débito", "Crédito", "Efectivo", "Transferencia"];
-    const CURRENCIES = { USD: "en-US", COP: "es-CO", MXN: "es-MX", EUR: "es-ES", PEN: "es-PE", CLP: "es-CL", ARS: "es-AR", DOP: "es-DO" };
-    const NO_DECIMALS = ["COP", "CLP"];
-    const MONTHS = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-
-    // Reglas para adivinar la categoría según el comercio
-    const RULES = [
-      [/uber(?!\s*eats)|lyft|didi|cabify|taxi|metro|shell|exxon|chevron|texaco|terpel|gasolin|\bgas\b|parking|parqueadero|peaje|toll/i, "transporte"],
-      [/uber\s*eats|rappi|doordash|grubhub|starbucks|mcdonald|burger|kfc|subway|domino|pizza|cafe|café|restaurant|chipotle|wendy|taco|sushi|panader|bakery/i, "comida"],
-      [/walmart|costco|kroger|publix|target|aldi|whole foods|trader joe|heb|safeway|exito|éxito|carulla|jumbo|d1|ara|olimpica|soriana|chedraui|mercad|grocery|supermarket/i, "super"],
-      [/netflix|spotify|disney|hbo|\bmax\b|prime video|youtube|apple\.com|icloud|google storage|chatgpt|openai|claude|anthropic|patreon|xbox|playstation/i, "suscripciones"],
-      [/amazon|ebay|mercado ?libre|shein|temu|zara|h&m|nike|adidas|best buy|apple store|falabella|liverpool|mall/i, "compras"],
-      [/cvs|walgreens|pharma|farmac|drogu|hospital|clinic|dental|doctor|medic|optica/i, "salud"],
-      [/electric|energ|water|agua|internet|comcast|xfinity|verizon|at&t|t-mobile|claro|movistar|tigo|att\b|epm|codensa|vanti/i, "servicios"],
-      [/home depot|lowe|ikea|homecenter|rent|alquiler|arriendo|mortgage|hipoteca/i, "hogar"],
-      [/cinema|cine|theater|teatro|ticketmaster|steam|bar\b|pub\b|club|concert|bowling/i, "ocio"],
-      [/udemy|coursera|book|libro|librer|universi|college|school|colegio|tuition/i, "educacion"],
-      [/church|iglesia|donat|charity|unicef|red cross|cruz roja|st\.? jude/i, "donaciones"],
-    ];
-    const guessCat = (merchant, learned) => {
-      const k = (merchant || "").toLowerCase().trim();
-      if (!k) return "otros";
-      if (learned[k]) return learned[k];
-      for (const [re, cat] of RULES) if (re.test(k)) return cat;
-      return "otros";
-    };
-
-    const pad = n => String(n).padStart(2, "0");
-    const toDateStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const todayStr = () => toDateStr(new Date());
-    const monthKeyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-    const shiftMonth = (mk, delta) => { const [y, m] = mk.split("-").map(Number); return monthKeyOf(new Date(y, m - 1 + delta, 1)); };
-    const monthLabel = mk => { const [y, m] = mk.split("-").map(Number); return `${MONTHS[m - 1]} ${y}`; };
-    const daysInMonth = mk => { const [y, m] = mk.split("-").map(Number); return new Date(y, m, 0).getDate(); };
-    const prettyDate = ds => {
-      if (ds === todayStr()) return "Hoy";
-      const y = new Date(); y.setDate(y.getDate() - 1);
-      if (ds === toDateStr(y)) return "Ayer";
-      const [yy, mm, dd] = ds.split("-").map(Number);
-      return `${dd} de ${MONTHS[mm - 1]}${yy !== new Date().getFullYear() ? " " + yy : ""}`;
-    };
-    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    const sum = list => list.reduce((s, t) => s + t.amount, 0);
-
-    const makeFmt = cur => {
-      const nf = new Intl.NumberFormat(CURRENCIES[cur] || "en-US", { style: "currency", currency: cur, maximumFractionDigits: NO_DECIMALS.includes(cur) ? 0 : 2, minimumFractionDigits: NO_DECIMALS.includes(cur) ? 0 : 2 });
-      const nc = new Intl.NumberFormat(CURRENCIES[cur] || "en-US", { style: "currency", currency: cur, notation: "compact", maximumFractionDigits: 1 });
-      return { fmt: n => nf.format(n), fmtShort: n => nc.format(n) };
-    };
-
-    // Convierte "$1,234.56", "1.234,56 €", "12,50 US$", "COP 45.000" en número
-    const parseAmount = (raw, cur) => {
-      if (typeof raw === "number") return Math.abs(raw);
-      let s = String(raw || "").replace(/[^\d.,]/g, "");
-      if (!s) return NaN;
-      const lastDot = s.lastIndexOf("."), lastComma = s.lastIndexOf(",");
-      if (lastDot >= 0 && lastComma >= 0) {
-        const dec = lastDot > lastComma ? "." : ",";
-        s = s.split(dec === "." ? "," : ".").join("").replace(dec, ".");
-      } else if (lastComma >= 0) {
-        const tail = s.length - lastComma - 1;
-        s = (tail === 3 && (s.match(/,/g).length > 1 || NO_DECIMALS.includes(cur) || s.length > 4)) ? s.replace(/,/g, "") : s.replace(/,/g, ".");
-      } else if (lastDot >= 0) {
-        const tail = s.length - lastDot - 1;
-        if (tail === 3 && (s.match(/\./g).length > 1 || NO_DECIMALS.includes(cur))) s = s.replace(/\./g, "");
-      }
-      const n = parseFloat(s);
-      return isNaN(n) ? NaN : Math.abs(n);
-    };
-
-    const FinanceCtx = React.createContext(null);
-    const useFinance = () => React.useContext(FinanceCtx);
-
-    function FinanceProvider({ children }) {
-      const [txs, setTxs] = useState(() => loadLS(LS.tx, []));
-      const [budgets, setBudgets] = useState(() => loadLS(LS.budgets, {}));
-      const [settings, setSettings] = useState(() => loadLS(LS.settings, { currency: "USD", monthly: 0 }));
-      const [learned, setLearned] = useState(() => loadLS(LS.merchants, {}));
-      const [editing, setEditing] = useState(null); // null | {} (nuevo) | tx
-      const [toast, setToast] = useState(null);
-      const txRef = useRef(txs); txRef.current = txs;
-      const learnedRef = useRef(learned); learnedRef.current = learned;
-      const budgetsRef = useRef(budgets); budgetsRef.current = budgets;
-      const settingsRef = useRef(settings); settingsRef.current = settings;
-
-      useEffect(() => saveLS(LS.tx, txs), [txs]);
-      useEffect(() => saveLS(LS.budgets, budgets), [budgets]);
-      useEffect(() => saveLS(LS.settings, settings), [settings]);
-      useEffect(() => saveLS(LS.merchants, learned), [learned]);
-
-      const { fmt, fmtShort } = makeFmt(settings.currency);
-
-      const showToast = (text, tone = "ok") => {
-        setToast({ text, tone, k: Date.now() });
-        clearTimeout(showToast.t);
-        showToast.t = setTimeout(() => setToast(null), 3800);
-      };
-
-      const budgetWarning = (list, tx) => {
-        if (tx.type !== "expense") return null;
-        const mk = tx.date.slice(0, 7);
-        const month = list.filter(t => t.type === "expense" && t.date.startsWith(mk));
-        const b = Number(budgetsRef.current[tx.cat]) || 0;
-        if (b > 0) {
-          const pct = sum(month.filter(t => t.cat === tx.cat)) / b * 100;
-          if (pct >= 100) return `⚠ ${catOf(tx.cat).label}: superaste el presupuesto (${Math.round(pct)}%)`;
-          if (pct >= 80) return `⚠ ${catOf(tx.cat).label}: llevas ${Math.round(pct)}% del presupuesto`;
-        }
-        const total = Number(settingsRef.current.monthly) || 0;
-        if (total > 0) {
-          const pct = sum(month) / total * 100;
-          if (pct >= 100) return `⚠ Superaste tu presupuesto del mes (${Math.round(pct)}%)`;
-          if (pct >= 80) return `⚠ Llevas ${Math.round(pct)}% de tu presupuesto del mes`;
-        }
-        return null;
-      };
-
-      const learn = tx => {
-        const k = (tx.merchant || "").toLowerCase().trim();
-        if (k && tx.type === "expense" && learnedRef.current[k] !== tx.cat) setLearned(m => ({ ...m, [k]: tx.cat }));
-      };
-
-      const saveTx = (tx, { silent } = {}) => {
-        const isNew = !tx.id;
-        const full = { ...tx, id: tx.id || uid(), ts: tx.ts || Date.now() };
-        const next = isNew ? [full, ...txRef.current] : txRef.current.map(t => t.id === full.id ? full : t);
-        txRef.current = next;
-        setTxs(next);
-        learn(full);
-        if (!silent) {
-          const warn = budgetWarning(next, full);
-          const base = `✓ ${isNew ? "Registrado" : "Actualizado"}: ${fmt(full.amount)} · ${catOf(full.cat).label}`;
-          showToast(warn ? `${base}\n${warn}` : base, warn ? "warn" : "ok");
-        }
-        return full;
-      };
-      const deleteTx = id => { setTxs(l => l.filter(t => t.id !== id)); showToast("Movimiento eliminado"); };
-
-      const buildTx = ({ amount, merchant, card, date, type, cat, source }) => {
-        const amt = parseAmount(amount, settingsRef.current.currency);
-        if (!(amt > 0)) return null;
-        const t = type === "ingreso" || type === "income" ? "income" : "expense";
-        const m = (merchant || "").trim();
-        const c = cat && ALL_CATS.some(x => x.id === cat) ? cat : (t === "income" ? "extra" : guessCat(m, learnedRef.current));
-        return {
-          type: t, amount: amt, cat: c, merchant: m || (t === "income" ? "Ingreso" : "Pago"),
-          method: card ? (METHODS.includes(card) ? card : `Apple Pay · ${card}`) : (source === "applepay" ? "Apple Pay" : "Débito"),
-          date: date || todayStr(), source: source || "manual", review: source === "applepay",
-        };
-      };
-
-      // Importa líneas "fecha|monto|comercio|tarjeta" (archivo que llena el Atajo de iPhone)
-      const importText = text => {
-        const imported = new Set(loadLS(LS.imported, []));
-        let added = 0, skipped = 0, bad = 0;
-        const fresh = [];
-        text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
-          if (imported.has(line)) { skipped++; return; }
-          const parts = line.split(/\s*[|;\t]\s*/);
-          let [d, amount, merchant, card] = parts;
-          if (parts.length < 2) { amount = parts[0]; d = ""; }
-          const pd = d ? new Date(d) : null;
-          const date = pd && !isNaN(pd) ? toDateStr(pd) : todayStr();
-          const tx = buildTx({ amount, merchant, card, date, source: "applepay" });
-          if (!tx) { bad++; return; }
-          fresh.push({ ...tx, id: uid(), ts: pd && !isNaN(pd) ? pd.getTime() : Date.now() });
-          imported.add(line); added++;
-        });
-        if (fresh.length) { const next = [...fresh, ...txRef.current]; txRef.current = next; setTxs(next); }
-        saveLS(LS.imported, [...imported].slice(-5000));
-        return { added, skipped, bad };
-      };
-
-      const restoreBackup = data => {
-        if (!Array.isArray(data.txs)) return false;
-        setTxs(data.txs); setBudgets(data.budgets || {}); setSettings(data.settings || settingsRef.current); setLearned(data.learned || {});
-        return true;
-      };
-      const wipeAll = () => { setTxs([]); setBudgets({}); setLearned({}); saveLS(LS.imported, []); };
-
-      // Registro automático: la app acepta ?monto=12.50&comercio=Starbucks&tarjeta=Visa
-      useEffect(() => {
-        const p = new URLSearchParams(location.search);
-        const amount = p.get("monto") || p.get("amount");
-        if (!amount) return;
-        const tx = buildTx({
-          amount, merchant: p.get("comercio") || p.get("merchant"), card: p.get("tarjeta") || p.get("card"),
-          type: p.get("tipo"), cat: p.get("cat"), source: "applepay",
-        });
-        history.replaceState(null, "", location.pathname);
-        if (tx) saveTx(tx); else showToast("No se pudo leer el monto del pago", "warn");
-      }, []);
-
-      const value = { txs, budgets, setBudgets, settings, setSettings, fmt, fmtShort, saveTx, deleteTx, importText, restoreBackup, wipeAll, learned, openAdd: (tx = {}) => setEditing(tx), showToast };
-
-      return (
-        <FinanceCtx.Provider value={value}>
-          {children}
-          {editing && <TxModal initial={editing} onClose={() => setEditing(null)} />}
-          {toast && (
-            <div key={toast.k} className="slide-up" style={{
-              position: "fixed", top: "calc(env(safe-area-inset-top) + 12px)", left: 16, right: 16, margin: "0 auto",
-              maxWidth: 400, zIndex: 200, whiteSpace: "pre-line",
-              background: toast.tone === "warn" ? "#2A1A10" : C.surfaceHigh,
-              border: `1px solid ${toast.tone === "warn" ? C.gold : C.green}66`, color: C.text,
-              borderRadius: 14, padding: "12px 14px", fontSize: 13, fontWeight: 600, lineHeight: 1.5,
-              boxShadow: "0 10px 30px rgba(0,0,0,0.6)",
-            }} onClick={() => setToast(null)}>{toast.text}</div>
-          )}
-        </FinanceCtx.Provider>
-      );
-    }
-
-    // ── Formulario: registrar / editar pago ─────────────────────────────────────
-    function TxModal({ initial, onClose }) {
-      const { saveTx, deleteTx, learned, settings } = useFinance();
-      const isEdit = !!initial.id;
-      const [type, setType] = useState(initial.type || "expense");
-      const [amount, setAmount] = useState(initial.amount ? String(initial.amount) : "");
-      const [merchant, setMerchant] = useState(initial.merchant || "");
-      const [cat, setCat] = useState(initial.cat || "");
-      const [catTouched, setCatTouched] = useState(isEdit);
-      const [method, setMethod] = useState(initial.method || "Apple Pay");
-      const [date, setDate] = useState(initial.date || todayStr());
-      const [err, setErr] = useState("");
-
-      const cats = type === "income" ? INCOME_CATS : CATS;
-      const effCat = cat && cats.some(c => c.id === cat) ? cat : (type === "income" ? "salario" : guessCat(merchant, learned));
-      const methods = METHODS.includes(method) ? METHODS : [method, ...METHODS];
-
-      const submit = () => {
-        const amt = parseAmount(amount, settings.currency);
-        if (!(amt > 0)) { setErr("Escribe un monto válido"); return; }
-        saveTx({ ...initial, type, amount: amt, merchant: merchant.trim() || (type === "income" ? "Ingreso" : "Pago"), cat: effCat, method, date, review: false });
-        onClose();
-      };
-
-      const chip = (active, color) => ({
-        flexShrink: 0, padding: "8px 12px", borderRadius: 20, cursor: "pointer", fontSize: 12, fontWeight: 600,
-        border: `1px solid ${active ? color : C.border}`, background: active ? color + "22" : C.bg, color: active ? color : C.textMid,
-      });
-      const label = { fontSize: 10, color: C.textMid, letterSpacing: "0.08em", margin: "14px 0 6px" };
-
-      return (
-        <Modal title={isEdit ? "Editar movimiento" : "Registrar movimiento"} onClose={onClose}>
-          <div style={{ display: "flex", background: C.bg, borderRadius: 12, padding: 4, marginBottom: 14 }}>
-            {[["expense", "Gasto / pago", C.red], ["income", "Ingreso", C.green]].map(([id, l, col]) => (
-              <button key={id} onClick={() => { setType(id); setCat(""); setCatTouched(false); }} style={{
-                flex: 1, padding: 10, borderRadius: 9, border: "none", cursor: "pointer", fontWeight: 700, fontSize: 13,
-                background: type === id ? col : "transparent", color: type === id ? C.bg : C.textMid,
-              }}>{l}</button>
-            ))}
-          </div>
-
-          <input value={amount} onChange={e => { setAmount(e.target.value); setErr(""); }} placeholder="0.00"
-            inputMode="decimal" autoFocus
-            style={{
-              width: "100%", background: "transparent", border: "none", outline: "none", textAlign: "center",
-              fontSize: 44, fontWeight: 800, fontFamily: "'Syne',sans-serif", color: type === "income" ? C.green : C.text,
-            }} />
-          <div style={{ textAlign: "center", fontSize: 11, color: err ? C.red : C.textDim, marginBottom: 4 }}>{err || settings.currency}</div>
-
-          <div style={label}>{type === "income" ? "DESCRIPCIÓN" : "¿DÓNDE / EN QUÉ?"}</div>
-          <input value={merchant} onChange={e => setMerchant(e.target.value)} placeholder={type === "income" ? "Ej. Nómina diciembre" : "Ej. Starbucks, Uber, Walmart…"}
-            style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 12px", color: C.text, fontSize: 14, outline: "none" }} />
-
-          <div style={label}>CATEGORÍA {!catTouched && merchant && type === "expense" && <span style={{ color: C.accent }}>· sugerida</span>}</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {cats.map(c => (
-              <button key={c.id} onClick={() => { setCat(c.id); setCatTouched(true); }} style={chip(effCat === c.id, c.color)}>{c.icon} {c.label}</button>
-            ))}
-          </div>
-
-          {type === "expense" && <>
-            <div style={label}>MÉTODO DE PAGO</div>
-            <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
-              {methods.map(m => <button key={m} onClick={() => setMethod(m)} style={chip(method === m, C.accent)}>{m}</button>)}
-            </div>
-          </>}
-
-          <div style={label}>FECHA</div>
-          <input type="date" value={date} onChange={e => setDate(e.target.value || todayStr())}
-            style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", color: C.text, fontSize: 14, colorScheme: "dark" }} />
-
-          <button onClick={submit} style={{
-            width: "100%", marginTop: 18, padding: 15, borderRadius: 14, border: "none", cursor: "pointer",
-            background: type === "income" ? C.green : C.gold, color: C.bg, fontWeight: 800, fontSize: 15,
-          }}>{isEdit ? "Guardar cambios" : "Registrar"}</button>
-          {isEdit && (
-            <button onClick={() => { if (confirm("¿Eliminar este movimiento?")) { deleteTx(initial.id); onClose(); } }} style={{
-              width: "100%", marginTop: 10, padding: 12, borderRadius: 14, border: `1px solid ${C.red}44`,
-              background: "transparent", color: C.red, fontWeight: 700, fontSize: 13, cursor: "pointer",
-            }}>Eliminar</button>
-          )}
-        </Modal>
-      );
-    }
-
-    // ── Cálculos del mes ────────────────────────────────────────────────────────
-    function monthStats(txs, mk) {
-      const inMonth = txs.filter(t => t.date.startsWith(mk));
-      const exp = inMonth.filter(t => t.type === "expense");
-      const inc = inMonth.filter(t => t.type === "income");
-      const prevExp = txs.filter(t => t.type === "expense" && t.date.startsWith(shiftMonth(mk, -1)));
-      const byCat = {};
-      exp.forEach(t => { byCat[t.cat] = (byCat[t.cat] || 0) + t.amount; });
-      const days = daysInMonth(mk);
-      const isCurrent = mk === monthKeyOf(new Date());
-      const elapsed = isCurrent ? new Date().getDate() : days;
-      const daily = Array.from({ length: days }, (_, i) => sum(exp.filter(t => Number(t.date.slice(8, 10)) === i + 1)));
-      const spent = sum(exp), income = sum(inc), prevSpent = sum(prevExp);
-      // Gasto del mes anterior hasta el mismo día, para comparar de forma justa
-      const prevSameDay = sum(prevExp.filter(t => Number(t.date.slice(8, 10)) <= elapsed));
-      return {
-        inMonth, exp, inc, spent, income, balance: income - spent, byCat, days, isCurrent, elapsed, daily,
-        avg: elapsed ? spent / elapsed : 0, projected: isCurrent && elapsed ? spent / elapsed * days : spent,
-        prevSpent, prevSameDay, review: inMonth.filter(t => t.review).length,
-      };
-    }
-
-    function Donut({ data, size = 132 }) {
-      const total = data.reduce((s, d) => s + d.value, 0);
-      const r = 52, circ = 2 * Math.PI * r;
-      let off = 0;
-      return (
-        <svg width={size} height={size} viewBox="0 0 132 132">
-          <circle cx="66" cy="66" r={r} fill="none" stroke={C.border} strokeWidth="16" />
-          {total > 0 && data.map(d => {
-            const len = d.value / total * circ;
-            const el = <circle key={d.id} cx="66" cy="66" r={r} fill="none" stroke={d.color} strokeWidth="16"
-              strokeDasharray={`${Math.max(len - 1.5, 0.5)} ${circ}`} strokeDashoffset={-off} transform="rotate(-90 66 66)" />;
-            off += len;
-            return el;
-          })}
-        </svg>
-      );
-    }
-
-    function TxRow({ t, inner }) {
-      const { fmt, openAdd } = useFinance();
-      const c = catOf(t.cat);
-      return (
-        <div onClick={() => openAdd(t)} style={{ background: inner ? C.bg : C.surface, borderRadius: 12, padding: "11px 13px", display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
-          <div style={{ width: 38, height: 38, borderRadius: 11, flexShrink: 0, background: c.color + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>{c.icon}</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: C.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.merchant}</div>
-            <div style={{ fontSize: 11, color: C.textMid, display: "flex", gap: 6, alignItems: "center" }}>
-              <span>{c.label}</span><span>·</span><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{prettyDate(t.date)}{t.type === "expense" && t.method ? ` · ${t.method}` : ""}</span>
-              {t.review && <Badge label="revisar" color={C.gold} />}
-            </div>
-          </div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: t.type === "income" ? C.green : C.text, flexShrink: 0 }}>
-            {t.type === "income" ? "+" : "−"}{fmt(t.amount)}
-          </div>
-        </div>
-      );
-    }
-
-    // ── Pestaña de Finanzas ─────────────────────────────────────────────────────
+    // ── FINANCE ────────────────────────────────────────────────────────────────
     function FinanceTab() {
-      const F = useFinance();
-      const { txs, fmt, openAdd, budgets, settings } = F;
-      const [section, setSection] = useState("resumen");
-      const [mk, setMk] = useState(monthKeyOf(new Date()));
-      const [query, setQuery] = useState("");
-      const [filter, setFilter] = useState("todos");
-      const S = monthStats(txs, mk);
-      const SECS = ["resumen", "movimientos", "presupuesto", "ajustes", "docs fiscales"];
-      const card = { background: C.surface, borderRadius: 14, padding: 16, marginBottom: 12 };
-      const tiny = { fontSize: 10, color: C.textMid, letterSpacing: "0.08em" };
-
-      const catData = Object.entries(S.byCat).map(([id, value]) => ({ id, value, ...catOf(id) })).sort((a, b) => b.value - a.value);
-      const monthly = Number(settings.monthly) || 0;
-
-      // Consejos automáticos para mejorar el control
-      const insights = [];
-      if (S.review) insights.push({ c: C.gold, t: `${S.review} pago${S.review > 1 ? "s" : ""} de Apple Pay por revisar. Confirma su categoría.`, go: () => { setSection("movimientos"); setFilter("revisar"); } });
-      CATS.forEach(c => {
-        const b = Number(budgets[c.id]) || 0, used = S.byCat[c.id] || 0;
-        if (b > 0 && used >= b) insights.push({ c: C.red, t: `${c.icon} ${c.label}: superaste el presupuesto por ${fmt(used - b)}.` });
-        else if (b > 0 && used >= b * 0.8) insights.push({ c: C.gold, t: `${c.icon} ${c.label}: llevas ${Math.round(used / b * 100)}% del presupuesto. Te quedan ${fmt(b - used)}.` });
-      });
-      if (S.isCurrent && monthly > 0 && S.projected > monthly && S.spent < monthly)
-        insights.push({ c: C.gold, t: `A este ritmo cerrarás el mes en ${fmt(S.projected)}, ${fmt(S.projected - monthly)} por encima de tu presupuesto.` });
-      if (S.prevSameDay > 0 && S.spent > 0) {
-        const d = (S.spent - S.prevSameDay) / S.prevSameDay * 100;
-        if (Math.abs(d) >= 10) insights.push({ c: d > 0 ? C.red : C.green, t: `Vas ${Math.abs(Math.round(d))}% ${d > 0 ? "por encima" : "por debajo"} de lo que llevabas el mes pasado a esta fecha.` });
-      }
-      if (catData[0] && S.spent > 0 && catData[0].value / S.spent >= 0.35)
-        insights.push({ c: C.accent, t: `${catData[0].icon} ${catData[0].label} es ${Math.round(catData[0].value / S.spent * 100)}% de tus gastos del mes. Es el mejor lugar para recortar.` });
-      const small = S.exp.filter(t => t.amount <= (S.avg || 0) * 0.25 && t.amount > 0);
-      if (small.length >= 8) insights.push({ c: C.purple, t: `${small.length} compras pequeñas suman ${fmt(sum(small))} este mes. Los "gastos hormiga" se acumulan.` });
-
-      const MonthNav = (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px 12px" }}>
-          <button onClick={() => setMk(shiftMonth(mk, -1))} style={{ background: C.surface, border: "none", color: C.text, width: 34, height: 34, borderRadius: 10, fontSize: 16, cursor: "pointer" }}>‹</button>
-          <span style={{ fontSize: 14, fontWeight: 700, color: C.text, textTransform: "capitalize", fontFamily: "'Syne',sans-serif" }}>{monthLabel(mk)}</span>
-          <button onClick={() => setMk(shiftMonth(mk, 1))} disabled={S.isCurrent} style={{ background: C.surface, border: "none", color: S.isCurrent ? C.textDim : C.text, width: 34, height: 34, borderRadius: 10, fontSize: 16, cursor: "pointer" }}>›</button>
-        </div>
-      );
+      const [section, setSection] = useState("overview");
+      const income = TRANSACTIONS.filter(t => t.type === "income").reduce((s,t) => s+t.amount, 0);
+      const expenses = Math.abs(TRANSACTIONS.filter(t => t.type === "expense").reduce((s,t) => s+t.amount, 0));
+      const savings = Math.abs(TRANSACTIONS.filter(t => t.type === "saving").reduce((s,t) => s+t.amount, 0));
+      const giving = Math.abs(TRANSACTIONS.filter(t => t.type === "giving").reduce((s,t) => s+t.amount, 0));
+      const net = income - expenses - savings - giving;
+      const SECS = ["overview","transacciones","presupuesto","docs fiscales"];
 
       return (
-        <div style={{ paddingBottom: 90 }}>
+        <div style={{ paddingBottom: 20 }}>
           <div style={{ display: "flex", gap: 6, padding: "12px 16px", overflowX: "auto" }}>
             {SECS.map(s => (
               <button key={s} onClick={() => setSection(s)} style={{
@@ -921,160 +517,83 @@
             ))}
           </div>
 
-          {(section === "resumen" || section === "movimientos" || section === "presupuesto") && MonthNav}
-
-          {section === "resumen" && (
+          {section === "overview" && (
             <div style={{ padding: "0 16px" }}>
-              <div style={{ background: `linear-gradient(135deg, ${C.gold}22, ${C.surface})`, border: `1px solid ${C.gold}33`, borderRadius: 16, padding: 20, marginBottom: 12 }}>
-                <div style={{ fontSize: 11, color: C.gold, letterSpacing: "0.1em", marginBottom: 4 }}>GASTADO EN {monthLabel(mk).toUpperCase()}</div>
-                <div style={{ fontSize: 36, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em" }}>{fmt(S.spent)}</div>
-                {monthly > 0 ? (() => {
-                  const pct = S.spent / monthly * 100, left = monthly - S.spent, daysLeft = S.days - S.elapsed + 1;
-                  const col = pct >= 100 ? C.red : pct >= 80 ? C.gold : C.green;
-                  return <>
-                    <div style={{ height: 7, background: C.border, borderRadius: 4, overflow: "hidden", margin: "12px 0 8px" }}>
-                      <div style={{ width: `${Math.min(pct, 100)}%`, height: "100%", background: col, borderRadius: 4 }} />
-                    </div>
-                    <div style={{ fontSize: 12, color: C.textMid }}>
-                      {Math.round(pct)}% de {fmt(monthly)} · {left >= 0
-                        ? <span style={{ color: col }}>te quedan {fmt(left)}{S.isCurrent && daysLeft > 0 ? ` (${fmt(left / daysLeft)}/día)` : ""}</span>
-                        : <span style={{ color: C.red }}>excedido por {fmt(-left)}</span>}
-                    </div>
-                  </>;
-                })() : (
-                  <div onClick={() => setSection("presupuesto")} style={{ fontSize: 12, color: C.accent, marginTop: 6, cursor: "pointer" }}>Define un presupuesto mensual →</div>
-                )}
+              <div style={{
+                background: `linear-gradient(135deg, ${C.gold}22, ${C.surface})`,
+                border: `1px solid ${C.gold}33`, borderRadius: 16, padding: 20, marginBottom: 16,
+              }}>
+                <div style={{ fontSize: 11, color: C.gold, letterSpacing: "0.1em", marginBottom: 4 }}>MAY 2025 · INGRESO NETO</div>
+                <div style={{ fontSize: 36, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif", letterSpacing: "-0.02em" }}>${net.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: C.textMid, marginTop: 4 }}>Después de gastos, ahorros y donaciones</div>
               </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
                 {[
-                  { label: "Ingresos", val: fmt(S.income), color: C.green, icon: "↑" },
-                  { label: "Balance", val: fmt(S.balance), color: S.balance >= 0 ? C.green : C.red, icon: "≈" },
-                  { label: "Promedio diario", val: fmt(S.avg), color: C.accent, icon: "◷" },
-                  S.isCurrent
-                    ? { label: "Proyección del mes", val: fmt(S.projected), color: monthly && S.projected > monthly ? C.red : C.purple, icon: "↗" }
-                    : { label: "Movimientos", val: S.inMonth.length, color: C.purple, icon: "#" },
+                  { label:"Ingresos", val:income, color:C.green, icon:"↑" },
+                  { label:"Gastos", val:expenses, color:C.red, icon:"↓" },
+                  { label:"Ahorros", val:savings, color:C.accent, icon:"◈" },
+                  { label:"Donaciones", val:giving, color:C.gold, icon:"♥" },
                 ].map(s => (
                   <div key={s.label} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
                       <span style={{ color: s.color, fontSize: 14 }}>{s.icon}</span>
                       <span style={{ fontSize: 11, color: C.textMid }}>{s.label}</span>
                     </div>
-                    <div style={{ fontSize: 17, fontWeight: 700, color: s.color, fontFamily: "'Syne',sans-serif" }}>{s.val}</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: s.color, fontFamily: "'Syne',sans-serif" }}>${s.val.toLocaleString()}</div>
                   </div>
                 ))}
               </div>
-
-              {insights.length > 0 && (
-                <div style={card}>
-                  <div style={{ ...tiny, marginBottom: 10 }}>💡 PARA TENER MÁS CONTROL</div>
-                  {insights.slice(0, 5).map((i, k) => (
-                    <div key={k} onClick={i.go} style={{ display: "flex", gap: 10, marginBottom: 9, cursor: i.go ? "pointer" : "default" }}>
-                      <span style={{ width: 6, height: 6, borderRadius: 3, background: i.c, marginTop: 6, flexShrink: 0 }} />
-                      <span style={{ fontSize: 13, color: C.text, lineHeight: 1.45 }}>{i.t}</span>
-                    </div>
-                  ))}
+              <div style={{ background: C.accentDim, border: `1px solid ${C.accentSoft}`, borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+                <span style={{ fontSize: 22 }}>💳</span>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.accent }}>$187 cashback este mes</div>
+                  <div style={{ fontSize: 11, color: C.textMid }}>AMEX Platinum · 3x en viajes médicos</div>
                 </div>
-              )}
-
-              {S.spent > 0 ? (
-                <div style={card}>
-                  <div style={{ ...tiny, marginBottom: 12 }}>¿EN QUÉ SE VA EL DINERO?</div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                    <div style={{ position: "relative", flexShrink: 0 }}>
-                      <Donut data={catData} />
-                      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-                        <div style={{ fontSize: 10, color: C.textMid }}>{catData.length} categ.</div>
-                      </div>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      {catData.slice(0, 6).map(c => (
-                        <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 7 }}>
-                          <span style={{ width: 8, height: 8, borderRadius: 2, background: c.color, flexShrink: 0 }} />
-                          <span style={{ fontSize: 12, color: C.text, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.label}</span>
-                          <span style={{ fontSize: 11, color: C.textMid }}>{Math.round(c.value / S.spent * 100)}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div style={{ ...tiny, margin: "16px 0 8px" }}>GASTO POR DÍA</div>
-                  {(() => {
-                    const max = Math.max(...S.daily, 1);
-                    const today = S.isCurrent ? new Date().getDate() : 0;
-                    return (
-                      <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 64 }}>
-                        {S.daily.map((v, i) => (
-                          <div key={i} title={`${i + 1}: ${fmt(v)}`} style={{
-                            flex: 1, height: `${Math.max(v / max * 100, v ? 4 : 2)}%`, borderRadius: 2,
-                            background: i + 1 === today ? C.gold : v ? C.accent + "AA" : C.border,
-                            opacity: today && i + 1 > today ? 0.3 : 1,
-                          }} />
-                        ))}
-                      </div>
-                    );
-                  })()}
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: C.textDim, marginTop: 4 }}>
-                    <span>1</span><span>{Math.ceil(S.days / 2)}</span><span>{S.days}</span>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ ...card, textAlign: "center", padding: 28 }}>
-                  <div style={{ fontSize: 34, marginBottom: 8 }}>🧾</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginBottom: 4 }}>Aún no hay gastos este mes</div>
-                  <div style={{ fontSize: 12, color: C.textMid, lineHeight: 1.5 }}>Registra cada pago con el botón <b style={{ color: C.gold }}>+ Pago</b>, o activa el registro automático de Apple Pay en <span onClick={() => setSection("ajustes")} style={{ color: C.accent, cursor: "pointer" }}>Ajustes</span>.</div>
-                </div>
-              )}
-
-              {S.inMonth.length > 0 && (
-                <div style={card}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-                    <span style={tiny}>ÚLTIMOS MOVIMIENTOS</span>
-                    <span onClick={() => setSection("movimientos")} style={{ fontSize: 11, color: C.accent, cursor: "pointer" }}>Ver todos →</span>
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {[...S.inMonth].sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts).slice(0, 5).map(t => <TxRow key={t.id} t={t} inner />)}
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           )}
 
-          {section === "movimientos" && (() => {
-            const q = query.toLowerCase().trim();
-            const list = S.inMonth
-              .filter(t => filter === "todos" || (filter === "gastos" && t.type === "expense") || (filter === "ingresos" && t.type === "income") || (filter === "revisar" && t.review))
-              .filter(t => !q || t.merchant.toLowerCase().includes(q) || catOf(t.cat).label.toLowerCase().includes(q) || (t.method || "").toLowerCase().includes(q))
-              .sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
-            const groups = [];
-            list.forEach(t => { const g = groups[groups.length - 1]; if (g && g.date === t.date) g.items.push(t); else groups.push({ date: t.date, items: [t] }); });
-            return (
-              <div style={{ padding: "0 16px" }}>
-                <input value={query} onChange={e => setQuery(e.target.value)} placeholder="🔍  Buscar comercio, categoría o tarjeta"
-                  style={{ width: "100%", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: "11px 13px", color: C.text, fontSize: 14, outline: "none", marginBottom: 10 }} />
-                <div style={{ display: "flex", gap: 6, marginBottom: 12, overflowX: "auto" }}>
-                  {["todos", "gastos", "ingresos", "revisar"].map(f => (
-                    <button key={f} onClick={() => setFilter(f)} style={{
-                      flexShrink: 0, padding: "6px 12px", borderRadius: 16, cursor: "pointer", fontSize: 12, fontWeight: 600, textTransform: "capitalize",
-                      border: `1px solid ${filter === f ? C.accent : C.border}`, background: filter === f ? C.accentDim : "transparent", color: filter === f ? C.accent : C.textMid,
-                    }}>{f}{f === "revisar" && S.review ? ` (${S.review})` : ""}</button>
-                  ))}
-                </div>
-                {groups.length === 0 && <div style={{ textAlign: "center", color: C.textMid, fontSize: 13, padding: 30 }}>No hay movimientos.</div>}
-                {groups.map(g => (
-                  <div key={g.date} style={{ marginBottom: 14 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.textMid, margin: "0 2px 6px" }}>
-                      <span style={{ textTransform: "capitalize" }}>{prettyDate(g.date)}</span>
-                      <span>{fmt(sum(g.items.filter(t => t.type === "expense")))}</span>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{g.items.map(t => <TxRow key={t.id} t={t} />)}</div>
+          {section === "transacciones" && (
+            <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+              {TRANSACTIONS.map(t => (
+                <div key={t.id} style={{ background: C.surface, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{
+                    width: 36, height: 36, borderRadius: 10, flexShrink: 0,
+                    background: t.amount > 0 ? C.greenDim : C.redDim,
+                    display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16,
+                  }}>
+                    {t.type==="income"?"📥":t.type==="saving"?"🏦":t.type==="giving"?"🤲":"📤"}
                   </div>
-                ))}
-              </div>
-            );
-          })()}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{t.label}</div>
+                    <div style={{ fontSize: 11, color: C.textMid }}>{t.cat} · {t.date}</div>
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: t.amount > 0 ? C.green : C.red, flexShrink: 0 }}>
+                    {t.amount > 0 ? "+" : ""}${Math.abs(t.amount).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-          {section === "presupuesto" && <BudgetSection S={S} />}
-          {section === "ajustes" && <SettingsSection />}
+          {section === "presupuesto" && (
+            <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+              {BUDGET_BARS.map(b => {
+                const pct = Math.min((b.used/b.total)*100, 100);
+                return (
+                  <div key={b.label} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{b.label}</span>
+                      <span style={{ fontSize: 12, color: b.color, fontWeight: 600 }}>${b.used.toLocaleString()} / ${b.total.toLocaleString()}</span>
+                    </div>
+                    <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: "hidden" }}>
+                      <div style={{ height: "100%", width: `${pct}%`, background: b.color, borderRadius: 3 }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {section === "docs fiscales" && (
             <div style={{ padding: "0 16px" }}>
@@ -1095,155 +614,12 @@
                   <Badge label={d.status==="uploaded"?"listo":"falta"} color={d.status==="uploaded"?C.green:C.red} />
                 </div>
               ))}
+              <button style={{
+                width: "100%", padding: 14, borderRadius: 12, border: `1px dashed ${C.taxes}66`,
+                background: C.redDim, color: C.red, fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 8,
+              }}>📎 SUBIR DOCUMENTO</button>
             </div>
           )}
-        </div>
-      );
-    }
-
-    function BudgetSection({ S }) {
-      const { budgets, setBudgets, settings, setSettings, fmt } = useFinance();
-      const inputStyle = { width: 110, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: "7px 9px", color: C.text, fontSize: 13, textAlign: "right", outline: "none" };
-      const setB = (id, v) => setBudgets(b => { const n = { ...b }; const num = parseAmount(v, settings.currency); if (num > 0) n[id] = num; else delete n[id]; return n; });
-      const catTotal = Object.values(budgets).reduce((s, v) => s + (Number(v) || 0), 0);
-      const monthly = Number(settings.monthly) || 0;
-      return (
-        <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ background: C.surface, borderRadius: 14, padding: 16, border: `1px solid ${C.gold}33` }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>Presupuesto mensual total</div>
-                <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>Lo máximo que quieres gastar al mes</div>
-              </div>
-              <input inputMode="decimal" defaultValue={monthly || ""} placeholder="0" key={"m" + monthly}
-                onBlur={e => setSettings(s => ({ ...s, monthly: parseAmount(e.target.value, s.currency) || 0 }))} style={inputStyle} />
-            </div>
-            {catTotal > 0 && <div style={{ fontSize: 11, color: monthly && catTotal > monthly ? C.red : C.textMid, marginTop: 10 }}>
-              Suma de categorías: {fmt(catTotal)}{monthly && catTotal > monthly ? " — supera tu total" : ""}
-            </div>}
-          </div>
-          <div style={{ fontSize: 11, color: C.textMid, margin: "4px 2px" }}>Límite por categoría (deja vacío para no limitar). Recibirás un aviso al llegar al 80% y al 100%.</div>
-          {CATS.map(c => {
-            const used = S.byCat[c.id] || 0, b = Number(budgets[c.id]) || 0;
-            const pct = b ? used / b * 100 : 0;
-            const col = pct >= 100 ? C.red : pct >= 80 ? C.gold : c.color;
-            return (
-              <div key={c.id} style={{ background: C.surface, borderRadius: 12, padding: 14 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 18 }}>{c.icon}</span>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{c.label}</div>
-                    <div style={{ fontSize: 11, color: b ? col : C.textMid }}>{fmt(used)}{b ? ` de ${fmt(b)}` : " gastado"}</div>
-                  </div>
-                  <input inputMode="decimal" defaultValue={b || ""} placeholder="Sin límite" key={c.id + b}
-                    onBlur={e => setB(c.id, e.target.value)} style={inputStyle} />
-                </div>
-                {b > 0 && <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: "hidden", marginTop: 10 }}>
-                  <div style={{ height: "100%", width: `${Math.min(pct, 100)}%`, background: col, borderRadius: 3 }} />
-                </div>}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    function SettingsSection() {
-      const { settings, setSettings, txs, budgets, learned, importText, restoreBackup, wipeAll, showToast } = useFinance();
-      const fileRef = useRef(null);
-      const [paste, setPaste] = useState("");
-      const appUrl = location.origin + location.pathname;
-      const box = { background: C.surface, borderRadius: 14, padding: 16, marginBottom: 12 };
-      const h = { fontSize: 14, fontWeight: 700, color: C.text, marginBottom: 6 };
-      const p = { fontSize: 12, color: C.textMid, lineHeight: 1.55 };
-      const btn = (col) => ({ width: "100%", padding: 12, borderRadius: 12, border: `1px solid ${col}55`, background: col + "18", color: col, fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 10 });
-      const code = { display: "block", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", fontSize: 11, color: C.accent, fontFamily: "ui-monospace, Menlo, monospace", wordBreak: "break-all", margin: "6px 0" };
-
-      const shareFile = async (name, mime, content) => {
-        const file = new File([content], name, { type: mime });
-        try {
-          if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
-        } catch (e) { if (e.name === "AbortError") return; }
-        const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      };
-      const exportCSV = () => {
-        const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const rows = [["Fecha", "Tipo", "Monto", "Moneda", "Comercio/Descripción", "Categoría", "Método"].join(",")];
-        [...txs].sort((a, b) => a.date.localeCompare(b.date)).forEach(t => rows.push([t.date, t.type === "income" ? "Ingreso" : "Gasto", t.type === "income" ? t.amount : -t.amount, settings.currency, esc(t.merchant), esc(catOf(t.cat).label), esc(t.method)].join(",")));
-        shareFile(`finanzas-enaft-${todayStr()}.csv`, "text/csv", "\uFEFF" + rows.join("\n"));
-      };
-      const backup = () => shareFile(`respaldo-enaft-${todayStr()}.json`, "application/json", JSON.stringify({ app: "ENAFT", v: 1, txs, budgets, settings, learned }, null, 1));
-      const report = r => showToast(`✓ ${r.added} pago${r.added === 1 ? "" : "s"} importado${r.added === 1 ? "" : "s"}${r.skipped ? ` · ${r.skipped} ya estaban` : ""}${r.bad ? ` · ${r.bad} sin monto válido` : ""}`, r.added ? "ok" : "warn");
-      const onFile = async e => {
-        const f = e.target.files[0]; e.target.value = "";
-        if (!f) return;
-        const text = await f.text();
-        if (text.trim().startsWith("{")) {
-          try {
-            const data = JSON.parse(text);
-            if (confirm(`Restaurar respaldo con ${data.txs?.length || 0} movimientos? Esto reemplaza los datos actuales.`) && restoreBackup(data)) showToast("✓ Respaldo restaurado");
-          } catch { showToast("El archivo no es un respaldo válido", "warn"); }
-          return;
-        }
-        report(importText(text));
-      };
-
-      return (
-        <div style={{ padding: "0 16px" }}>
-          <div style={{ ...box, border: `1px solid ${C.accent}44` }}>
-            <div style={h}>⚡ Registro automático con Apple Pay</div>
-            <div style={p}>
-              Tu iPhone puede anotar cada pago con Apple Pay por ti, usando la app <b style={{ color: C.text }}>Atajos</b> (iOS 17 o superior). Se configura una sola vez:
-            </div>
-            <ol style={{ ...p, paddingLeft: 18, marginTop: 8 }}>
-              <li>Abre <b style={{ color: C.text }}>Atajos → Automatización → +</b> y elige <b style={{ color: C.text }}>Transacción</b>.</li>
-              <li>Selecciona tus tarjetas de Wallet y marca <b style={{ color: C.text }}>Ejecutar inmediatamente</b>.</li>
-              <li>Añade la acción <b style={{ color: C.text }}>Añadir a archivo de texto</b> con este texto (toca cada variable azul de la <i>Transacción</i>):
-                <span style={code}>Fecha actual | Importe | Comercio | Tarjeta</span>
-                Archivo: <span style={{ color: C.text }}>Atajos/ENAFT-pagos.txt</span>, con <i>Nueva línea</i> activado.
-              </li>
-              <li>Cuando quieras ver tus pagos, toca <b style={{ color: C.text }}>Importar pagos</b> aquí abajo y elige <span style={{ color: C.text }}>ENAFT-pagos.txt</span> en iCloud Drive → Atajos. Puedes importarlo las veces que quieras: los pagos repetidos no se duplican.</li>
-            </ol>
-            <div style={{ ...p, marginTop: 6 }}>Las categorías se asignan solas según el comercio, y la app aprende cada vez que corriges una.</div>
-            <button onClick={() => fileRef.current.click()} style={btn(C.accent)}>📥 Importar pagos (o restaurar respaldo)</button>
-            <input ref={fileRef} type="file" accept=".txt,.csv,.json,text/plain,application/json" onChange={onFile} style={{ display: "none" }} />
-            <details style={{ marginTop: 12 }}>
-              <summary style={{ ...p, cursor: "pointer", color: C.textMid }}>Otras opciones</summary>
-              <div style={{ ...p, marginTop: 8 }}>
-                <b style={{ color: C.text }}>Pegar texto:</b> una línea por pago, con el formato <span style={{ color: C.accent }}>fecha | monto | comercio | tarjeta</span>.
-              </div>
-              <textarea value={paste} onChange={e => setPaste(e.target.value)} rows={3} placeholder="2026-12-18 | $12.50 | Starbucks | Visa"
-                style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, color: C.text, fontSize: 12, marginTop: 6, outline: "none", resize: "vertical" }} />
-              <button onClick={() => { report(importText(paste)); setPaste(""); }} disabled={!paste.trim()} style={btn(C.green)}>Importar texto</button>
-              <div style={{ ...p, marginTop: 12 }}>
-                <b style={{ color: C.text }}>Abrir un enlace:</b> si usas ENAFT en Safari (no desde la pantalla de inicio), el Atajo puede usar <i>Abrir URL</i> y el pago se registra al instante:
-                <span style={code}>{appUrl}?monto=[Importe]&comercio=[Comercio]&tarjeta=[Tarjeta]</span>
-                En iPhone, la app de la pantalla de inicio guarda sus datos aparte de Safari. Por eso el archivo de texto es el método recomendado.
-              </div>
-            </details>
-          </div>
-
-          <div style={box}>
-            <div style={h}>💱 Moneda</div>
-            <select value={settings.currency} onChange={e => setSettings(s => ({ ...s, currency: e.target.value }))}
-              style={{ width: "100%", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", color: C.text, fontSize: 14, colorScheme: "dark" }}>
-              {Object.keys(CURRENCIES).map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-
-          <div style={box}>
-            <div style={h}>📤 Exportar y respaldar</div>
-            <div style={p}>Tus datos se guardan solo en este iPhone, no en un servidor. Haz un respaldo de vez en cuando y guárdalo en Archivos o iCloud.</div>
-            <button onClick={exportCSV} disabled={!txs.length} style={btn(C.green)}>Exportar a Excel / Numbers (CSV)</button>
-            <button onClick={backup} style={btn(C.gold)}>Crear respaldo completo</button>
-          </div>
-
-          <div style={box}>
-            <div style={h}>🗑 Borrar todo</div>
-            <div style={p}>{txs.length} movimientos guardados.</div>
-            <button onClick={() => { if (confirm("¿Borrar TODOS los movimientos y presupuestos? No se puede deshacer.")) { wipeAll(); showToast("Datos borrados"); } }} style={btn(C.red)}>Borrar todos los datos</button>
-          </div>
         </div>
       );
     }
@@ -1378,9 +754,6 @@
       const hr = now.getHours();
       const greeting = hr < 12 ? "Buenos días" : hr < 18 ? "Buenas tardes" : "Buenas noches";
       const done = INIT_TASKS.filter(t=>t.done).length;
-      const F = useFinance();
-      const M = monthStats(F.txs, monthKeyOf(new Date()));
-      const monthly = Number(F.settings.monthly) || 0;
 
       return (
         <div style={{ padding: "0 16px 20px" }}>
@@ -1413,7 +786,7 @@
             {[
               { label:"Eventos", val:INIT_EVENTS.length, color:C.accent, icon:"📅", tab:"events" },
               { label:"Tareas", val:`${done}/${INIT_TASKS.length}`, color:C.red, icon:"✓", tab:"tasks" },
-              { label:"Gastado mes", val:F.fmtShort(M.spent), color:C.gold, icon:"💰", tab:"finance" },
+              { label:"Neto", val:"$7.3k", color:C.gold, icon:"💰", tab:"finance" },
             ].map(s => (
               <div key={s.label} onClick={() => setTab(s.tab)} style={{ background: C.surface, borderRadius: 12, padding: "12px 10px", textAlign: "center", cursor: "pointer" }}>
                 <div style={{ fontSize: 18, marginBottom: 4 }}>{s.icon}</div>
@@ -1421,31 +794,6 @@
                 <div style={{ fontSize: 10, color: C.textMid }}>{s.label}</div>
               </div>
             ))}
-          </div>
-
-          {/* Finanzas del mes */}
-          <div style={{ background: `linear-gradient(135deg, ${C.gold}1A, ${C.surface})`, border: `1px solid ${C.gold}33`, borderRadius: 14, padding: "14px 16px", marginBottom: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div onClick={() => setTab("finance")} style={{ cursor: "pointer", minWidth: 0 }}>
-                <div style={{ fontSize: 10, color: C.gold, letterSpacing: "0.08em", marginBottom: 4 }}>GASTOS DE {MONTHS[new Date().getMonth()].toUpperCase()}</div>
-                <div style={{ fontSize: 22, fontWeight: 800, color: C.text, fontFamily: "'Syne',sans-serif" }}>{F.fmt(M.spent)}</div>
-                <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>
-                  {monthly > 0
-                    ? (M.spent <= monthly ? `Te quedan ${F.fmt(monthly - M.spent)} de ${F.fmt(monthly)}` : `Excedido por ${F.fmt(M.spent - monthly)}`)
-                    : `${M.exp.length} pago${M.exp.length === 1 ? "" : "s"} registrado${M.exp.length === 1 ? "" : "s"}`}
-                  {M.review > 0 && <span style={{ color: C.gold }}> · {M.review} por revisar</span>}
-                </div>
-              </div>
-              <button onClick={() => F.openAdd()} style={{
-                padding: "10px 14px", borderRadius: 12, border: "none", background: C.gold, color: C.bg,
-                fontWeight: 800, fontSize: 13, cursor: "pointer", flexShrink: 0,
-              }}>+ Pago</button>
-            </div>
-            {monthly > 0 && (
-              <div style={{ height: 5, background: C.border, borderRadius: 3, overflow: "hidden", marginTop: 10 }}>
-                <div style={{ height: "100%", width: `${Math.min(M.spent / monthly * 100, 100)}%`, background: M.spent >= monthly ? C.red : M.spent >= monthly * 0.8 ? C.gold : C.green }} />
-              </div>
-            )}
           </div>
 
           {/* Next event */}
@@ -1493,12 +841,7 @@
     };
 
     function App() {
-      return <FinanceProvider><Shell /></FinanceProvider>;
-    }
-
-    function Shell() {
       const [tab, setTab] = useState("home");
-      const { openAdd } = useFinance();
       const now = new Date();
       const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}`;
 
@@ -1574,17 +917,6 @@
               );
             })}
           </div>
-
-          {/* Botón rápido: registrar pago */}
-          {tab !== "assistant" && (
-            <button onClick={() => openAdd()} style={{
-              position: "absolute", bottom: 82, left: 16,
-              background: C.gold, border: "none", borderRadius: 20, padding: "8px 16px",
-              display: "flex", alignItems: "center", gap: 6, cursor: "pointer",
-              boxShadow: `0 4px 16px rgba(0,0,0,0.5), 0 0 18px ${C.gold}44`,
-              color: C.bg, fontSize: 12, fontWeight: 800, letterSpacing: "0.04em",
-            }}><span style={{ fontSize: 16, lineHeight: 1 }}>+</span> PAGO</button>
-          )}
 
           {/* Tasks FAB */}
           <button onClick={() => setTab("tasks")} style={{

@@ -32,27 +32,7 @@
 
 ¡Listo! Aparecerá como app con ícono propio en tu pantalla de inicio.
 
-## Finanzas: registra cada pago
-
-La pestaña **Finanzas** guarda en tu iPhone cada pago, compra e ingreso:
-
-- **+ PAGO** (botón dorado, visible en toda la app): registra un gasto en segundos. La categoría se sugiere sola según el comercio, y la app aprende de tus correcciones.
-- **Resumen**: lo gastado en el mes, cuánto te queda del presupuesto (y por día), la proyección a fin de mes, la comparación con el mes anterior, el gasto por categoría y por día, y consejos automáticos.
-- **Movimientos**: búsqueda, filtros y edición o eliminación tocando cualquier pago.
-- **Presupuesto**: un límite mensual total y límites por categoría, con avisos al llegar al 80% y al 100%.
-- **Ajustes**: moneda, exportación a Excel/Numbers (CSV), respaldo y restauración.
-
-### Registro automático con Apple Pay (iOS 17+)
-1. **Atajos → Automatización → + → Transacción**: elige tus tarjetas y marca *Ejecutar inmediatamente*.
-2. Añade la acción **Añadir a archivo de texto** con el texto `Fecha actual | Importe | Comercio | Tarjeta`
-   (son variables de la *Transacción*). Archivo: `Atajos/ENAFT-pagos.txt`, con *Nueva línea* activado.
-3. En ENAFT ve a **Finanzas → Ajustes → Importar pagos** y elige ese archivo. Los pagos que ya importaste no se duplican.
-
-Si usas la app desde Safari, el Atajo también puede abrir
-`https://TU-APP.vercel.app/?monto=[Importe]&comercio=[Comercio]&tarjeta=[Tarjeta]`.
-
 ## Notas importantes
-- Tus datos financieros se guardan solo en tu iPhone (no en un servidor). Haz un respaldo de vez en cuando desde Ajustes
 - La app funciona completamente offline (excepto el Asistente IA que requiere internet)
 - El Asistente IA usa la API de Claude de Anthropic
 - No requiere App Store ni Apple Developer Account
